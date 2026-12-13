@@ -62,3 +62,12 @@ def test_sitemap_lists_home(client):
     assert r.status_code == 200
     assert r.mimetype == "application/xml"
     assert "<loc>https://stocks.one23.fyi/</loc>" in r.get_data(as_text=True)
+
+
+def test_home_page_has_disclaimer_and_terms(client):
+    r = client.get("/")
+    assert r.status_code == 200
+    html = r.get_data(as_text=True)
+    assert "إخلاء مسؤولية" in html
+    assert "شروط الخدمة" in html
+    assert "15 دقيقة" in html

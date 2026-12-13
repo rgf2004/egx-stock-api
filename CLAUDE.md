@@ -11,7 +11,7 @@ This project is a Python-based web application that provides a simple API for fe
 - **Deployment:** Docker, with a `docker-compose.yml` for local execution and a GitHub Actions workflow for automated builds and pushes to Docker Hub.
 
 **Architecture:**
-The application is a single-file Flask app (`app/app.py`) that exposes two main endpoints:
+The Flask app lives in `app/app.py` (routes, caching, ticker validation). All upstream market-data access is isolated in `app/sources.py`, so a different provider can be swapped in there. Main endpoints:
 - `/`: Serves an HTML page (`index.html`) with API documentation and usage examples.
 - `/EGX/<ticker>`: The main API endpoint that returns the stock price for a given ticker.
 
@@ -67,6 +67,7 @@ This method uses `docker-compose` to build the image and run the container.
 ## Development Conventions
 
 *   **Ticker Resolution:** The logic for finding stock data is centralized in the `get_price_for_ticker` function. It tries TradingView first, then Yahoo with the `.CA` suffix, then a `yf.Search` fallback.
+*   **Data sources:** Keep every call to a third-party data provider inside `app/sources.py`; `app.py` imports from it.
 *   **Caching:** All data-fetching operations are cached for 60 seconds to improve performance and reduce load on upstream services. Any new data-fetching logic should be added within the cached `get_price_for_ticker` function.
 *   **CI/CD:** The `.github/workflows/deploy_docker.yml` workflow is configured to automatically build and push a Docker image to Docker Hub whenever a new Git tag matching the pattern `v*.*.*` is created. This process requires `DOCKER_USERNAME` and `DOCKER_PASSWORD` to be set as secrets in the GitHub repository.
 *   **Testing:** `pip install pytest && pytest` (tests in `tests/test_app.py`). Add tests for new behavior.
