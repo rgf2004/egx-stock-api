@@ -1,25 +1,28 @@
-# Gemini Project Context: EGX Stock API
+# EGX Stock API
 
 ## Project Overview
 
-This project is a Python-based web application that provides a simple API for fetching the last closing stock prices from the Egyptian Exchange (EGX).
+This project is a Python-based web application that provides a simple API for fetching stock prices from the Egyptian Exchange (EGX).
 
 **Core Technologies:**
 - **Backend:** Python / Flask
-- **Data Source:** `yfinance` library (which scrapes Yahoo Finance)
+- **Data Sources:** TradingView's public scanner (primary, ~15-minute delayed), `yfinance` / Yahoo Finance (fallback, end-of-day only)
 - **Caching:** `cachetools` for in-memory, time-based caching
 - **Deployment:** Docker, with a `docker-compose.yml` for local execution and a GitHub Actions workflow for automated builds and pushes to Docker Hub.
 
 **Architecture:**
-The application is a single-file Flask app (`app/app.py`) that exposes two main endpoints:
+The Flask app lives in `app/app.py` (routes, caching, ticker validation). All upstream market-data access is isolated in `app/sources.py`, so a different provider can be swapped in there. Main endpoints:
 - `/`: Serves an HTML page (`index.html`) with API documentation and usage examples.
 - `/EGX/<ticker>`: The main API endpoint that returns the stock price for a given ticker.
 
 A key architectural feature is the caching and lookup logic. For each request to `/EGX/<ticker>`:
-1.  The result is stored in a time-based cache (`TTLCache`) for 5 minutes to minimize API calls to the data source.
-2.  The application first attempts to find the stock by appending the `.CA` suffix (e.g., `ORWE.CA`).
-3.  If that fails, it uses the `yfinance.Search` functionality as a fallback to find the correct ticker symbol on the Cairo Stock Exchange ('CAI').
-4.  The API returns the latest closing price as a plain string.
+1.  The ticker must match `^[A-Za-z0-9]{1,12}$`; anything else returns 404 without calling upstream.
+2.  The result is stored in a time-based cache (`TTLCache`) for 60 seconds to minimize upstream calls.
+3.  The app first asks TradingView's scanner (`EGX:<ticker>`).
+4.  If that fails, it falls back to Yahoo with the `.CA` suffix (e.g., `ORWE.CA`), then to `yfinance.Search` to find the correct symbol on the Cairo exchange ('CAI').
+5.  The API returns the latest price as a plain string rounded to 2 decimals, or 404 "No Data Found".
+
+Other routes: `/sitemap.xml` and two Google Search Console verification pages.
 
 ## Building and Running
 
@@ -63,7 +66,9 @@ This method uses `docker-compose` to build the image and run the container.
 
 ## Development Conventions
 
-*   **Ticker Resolution:** The logic for finding stock data is centralized in the `get_price_for_ticker` function. It employs a two-step process (direct lookup with `.CA` suffix, followed by a `yf.Search` fallback) to ensure reliability.
-*   **Caching:** All data-fetching operations are cached for 5 minutes to improve performance and reduce the load on the `yfinance` service. Any new data-fetching logic should be added within the cached `get_price_for_ticker` function.
+*   **Ticker Resolution:** The logic for finding stock data is centralized in the `get_price_for_ticker` function. It tries TradingView first, then Yahoo with the `.CA` suffix, then a `yf.Search` fallback.
+*   **Data sources:** Keep every call to a third-party data provider inside `app/sources.py`; `app.py` imports from it.
+*   **Caching:** All data-fetching operations are cached for 60 seconds to improve performance and reduce load on upstream services. Any new data-fetching logic should be added within the cached `get_price_for_ticker` function.
 *   **CI/CD:** The `.github/workflows/deploy_docker.yml` workflow is configured to automatically build and push a Docker image to Docker Hub whenever a new Git tag matching the pattern `v*.*.*` is created. This process requires `DOCKER_USERNAME` and `DOCKER_PASSWORD` to be set as secrets in the GitHub repository.
-*   **Testing:** There are currently no automated tests in the project.
+*   **Testing:** `pip install pytest && pytest` (tests in `tests/test_app.py`). Add tests for new behavior.
+*   **Git workflow:** work on a feature branch and open a PR to `main`; do not commit directly to `main`.

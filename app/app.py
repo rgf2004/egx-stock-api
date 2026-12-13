@@ -1,13 +1,16 @@
 import re
 from threading import Lock
 
-import requests
-import yfinance as yf
 from datetime import date
 
 from flask import Flask, Response, render_template
 from cachetools import cached, TTLCache
-from yfinance import Search
+
+from sources import (  # noqa: F401  (re-exported so tests can patch them here)
+    fetch_tradingview_price,
+    fetch_stock_data_with_suffix,
+    find_cairo_ticker_via_yf_search,
+)
 
 app = Flask(__name__)
 
@@ -19,61 +22,6 @@ cache_lock = Lock()
 # rejected before it can reach Yahoo, so random input cannot bypass the cache
 # and cost two upstream requests per call.
 TICKER_RE = re.compile(r'^[A-Za-z0-9]{1,12}$')
-
-TV_SCAN_URL = "https://scanner.tradingview.com/egypt/scan"
-
-def fetch_tradingview_price(ticker):
-    """
-    Fetch the latest EGX price from TradingView's public scanner (15-minute
-    delayed). Yahoo only publishes end-of-day data for EGX, so this is the
-    primary source. Returns None on any failure so callers can fall back.
-    """
-    try:
-        r = requests.post(
-            TV_SCAN_URL,
-            json={"symbols": {"tickers": [f"EGX:{ticker}"]}, "columns": ["close"]},
-            timeout=5,
-        )
-        r.raise_for_status()
-        data = r.json().get("data") or []
-        if data and data[0]["d"][0] is not None:
-            return float(data[0]["d"][0])
-    except Exception:
-        return None
-    return None
-
-def fetch_stock_data_with_suffix(symbol):
-    """Helper function to fetch stock data for a given symbol."""
-    try:
-        stock = yf.Ticker(symbol)
-        hist = stock.history(period="5d")
-        if not hist.empty:
-            return hist['Close'].iloc[-1]
-    except Exception:
-        # Catch exceptions from yfinance if the ticker is invalid
-        return None
-    return None
-
-def find_cairo_ticker_via_yf_search(query):
-    """
-    Search Yahoo for an ISIN/Name and return the best ticker
-    specifically from the Cairo Stock Exchange (CAI).
-    """
-    try:
-        search = Search(query, max_results=10)
-
-        # Filter the list for Egyptian exchange (CAI)
-        cairo_results = [s for s in search.quotes if s.get('exchange') == 'CAI']
-
-        if cairo_results:
-            # Pick the symbol from the first valid Cairo result
-            found_ticker = cairo_results[0]['symbol']
-            return found_ticker
-
-    except Exception:
-        # Catch any exceptions during the search
-        return None
-    return None
 
 @cached(cache, lock=cache_lock)
 def get_price_for_ticker(ticker):
