@@ -541,6 +541,32 @@
 	
 	<br>
 	<br>
+	<h2> بيانات إضافية عن السهم. </h2>
+	<p>بالإضافة إلى السعر، يمكنك الحصول على نسبة التغيّر وأعلى وأدنى سعر وحجم التداول واسم الشركة.</p>
+	<h3>صيغة JSON (للمطورين والتطبيقات)</h3>
+	<p dir="ltr"><code>https://stocks.one23.fyi/EGX/ABUK.json</code></p>
+	<pre dir="ltr"><code>{
+  "ticker": "ABUK",
+  "name": "Abou Kir Fertilizers &amp; Chemical Industries Co.",
+  "price": 68.0,
+  "change": -0.5,
+  "change_pct": -0.73,
+  "open": 68.5,
+  "high": 68.9,
+  "low": 67.75,
+  "volume": 867313,
+  "currency": "EGP",
+  "delayed_minutes": 15,
+  "updated": "2026-12-15T07:46:07+00:00"
+}</code></pre>
+	<p>الحقل <code>updated</code> هو وقت جلب البيانات بواسطة الخدمة (UTC)، والحقل <code>delayed_minutes</code> هو مدة التأخير. إذا لم يتوفر سعر لحظي يُعرض آخر إغلاق فقط وتكون باقي الحقول فارغة (null).</p>
+	<h3>قيمة واحدة كنص (لجوجل شيت وإكسيل)</h3>
+	<p>أضف اسم الحقل بعد رمز السهم لتحصل على قيمته فقط كنص:</p>
+	<p dir="ltr"><code>=IMPORTDATA("https://stocks.one23.fyi/EGX/ABUK/change_pct")</code></p>
+	<p dir="ltr"><code>=WEBSERVICE("https://stocks.one23.fyi/EGX/ABUK/volume")</code></p>
+	<p>الحقول المتاحة: <code>price</code> ، <code>change</code> ، <code>change_pct</code> ، <code>open</code> ، <code>high</code> ، <code>low</code> ، <code>volume</code> ، <code>name</code> ، <code>currency</code> ، <code>delayed_minutes</code> ، <code>updated</code>.</p>
+	<br>
+	<br>
 	<h3>لماذا تستخدم هذه الخدمة:</h3>
 	<p>API بسيطة وسهلة الاستخدام.</p>
 	<p>لا تحتاج إلى تحليل البيانات فالAPI  تعيد نصًا فقط (سعر السهم).</p>

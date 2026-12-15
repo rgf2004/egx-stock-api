@@ -13,14 +13,16 @@ This project is a Python-based web application that provides a simple API for fe
 **Architecture:**
 The Flask app lives in `app/app.py` (routes, caching, ticker validation). All upstream market-data access is isolated in `app/sources.py`, so a different provider can be swapped in there. Main endpoints:
 - `/`: Serves an HTML page (`index.html`) with API documentation and usage examples.
-- `/EGX/<ticker>`: The main API endpoint that returns the stock price for a given ticker.
+- `/EGX/<ticker>`: The main API endpoint that returns the stock price for a given ticker (plain text; keep this format stable, existing sheets depend on it).
+- `/EGX/<ticker>.json`: Full quote (name, price, change, change_pct, open, high, low, volume, currency, delayed_minutes, updated).
+- `/EGX/<ticker>/<field>`: One quote field as plain text, for IMPORTDATA/WEBSERVICE.
 
 A key architectural feature is the caching and lookup logic. For each request to `/EGX/<ticker>`:
 1.  The ticker must match `^[A-Za-z0-9]{1,12}$`; anything else returns 404 without calling upstream.
 2.  The result is stored in a time-based cache (`TTLCache`) for 60 seconds to minimize upstream calls.
 3.  The app first asks TradingView's scanner (`EGX:<ticker>`).
 4.  If that fails, it falls back to Yahoo with the `.CA` suffix (e.g., `ORWE.CA`), then to `yfinance.Search` to find the correct symbol on the Cairo exchange ('CAI').
-5.  The API returns the latest price as a plain string rounded to 2 decimals, or 404 "No Data Found".
+5.  All three endpoints share one cached quote per ticker (`get_quote_for_ticker`). The Yahoo fallback fills only `price`; other fields are null. The plain endpoint returns the price as a string rounded to 2 decimals, or 404 "No Data Found".
 
 Other routes: `/sitemap.xml` and two Google Search Console verification pages.
 
