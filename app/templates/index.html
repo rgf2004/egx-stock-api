@@ -279,6 +279,21 @@
             white-space: pre-wrap;
         }
 
+        /* JSON example in the docs: left-aligned code, scrolls instead of wrapping */
+        pre.json-example {
+            margin: 1rem auto;
+            max-width: var(--width-card-wide);
+            padding: 0;
+            text-align: left;
+        }
+
+        pre.json-example code {
+            margin: 0 auto;
+            overflow-x: auto;
+            text-align: left;
+            white-space: pre;
+        }
+
         small {
             color: var(--color-text-secondary);
         }
@@ -545,7 +560,7 @@
 	<p>بالإضافة إلى السعر، يمكنك الحصول على نسبة التغيّر وأعلى وأدنى سعر وحجم التداول واسم الشركة.</p>
 	<h3>صيغة JSON (للمطورين والتطبيقات)</h3>
 	<p dir="ltr"><code>https://stocks.one23.fyi/EGX/ABUK.json</code></p>
-	<pre dir="ltr"><code>{
+	<pre class="json-example" dir="ltr"><code>{
   "ticker": "ABUK",
   "name": "Abou Kir Fertilizers &amp; Chemical Industries Co.",
   "price": 68.0,
