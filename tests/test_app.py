@@ -8,6 +8,20 @@ import pytest  # noqa: E402
 import app as appmod  # noqa: E402
 
 
+TV_QUOTE = {
+    "name": "Abou Kir Fertilizers & Chemical Industries Co.",
+    "price": 68.0,
+    "change": -0.5,
+    "change_pct": -0.73,
+    "open": 68.5,
+    "high": 68.9,
+    "low": 67.75,
+    "volume": 867313,
+    "currency": "EGP",
+    "delayed_minutes": 15,
+}
+
+
 @pytest.fixture
 def client(monkeypatch):
     calls = []
@@ -17,7 +31,7 @@ def client(monkeypatch):
         return 77.456 if symbol == "ABUK.CA" else None
 
     monkeypatch.setattr(appmod, "fetch_stock_data_with_suffix", fake_fetch)
-    monkeypatch.setattr(appmod, "fetch_tradingview_price", lambda t: None)
+    monkeypatch.setattr(appmod, "fetch_tradingview_quote", lambda t: None)
     monkeypatch.setattr(appmod, "find_cairo_ticker_via_yf_search", lambda q: None)
     appmod.cache.clear()
     c = appmod.app.test_client()
@@ -45,7 +59,7 @@ def test_invalid_ticker_never_reaches_upstream(client, bad):
 
 
 def test_tradingview_price_preferred_over_yahoo(client, monkeypatch):
-    monkeypatch.setattr(appmod, "fetch_tradingview_price", lambda t: 128.224)
+    monkeypatch.setattr(appmod, "fetch_tradingview_quote", lambda t: dict(TV_QUOTE, price=128.22))
     r = client.get("/EGX/COMI")
     assert r.get_data(as_text=True) == "128.22"
     assert client.calls == []  # Yahoo not consulted
@@ -71,3 +85,68 @@ def test_home_page_has_disclaimer_and_terms(client):
     assert "إخلاء مسؤولية" in html
     assert "شروط الخدمة" in html
     assert "15 دقيقة" in html
+
+
+def test_plain_text_price_format_unchanged(client, monkeypatch):
+    monkeypatch.setattr(appmod, "fetch_tradingview_quote", lambda t: dict(TV_QUOTE))
+    r = client.get("/EGX/ABUK")
+    assert r.get_data(as_text=True) == "68.0"
+    assert r.mimetype == "text/html"
+
+
+def test_json_quote_has_all_fields(client, monkeypatch):
+    monkeypatch.setattr(appmod, "fetch_tradingview_quote", lambda t: dict(TV_QUOTE))
+    r = client.get("/EGX/abuk.json")
+    assert r.status_code == 200
+    body = r.get_json()
+    assert list(body) == list(appmod.QUOTE_FIELDS)
+    assert body["ticker"] == "ABUK"
+    assert body["price"] == 68.0 and body["change_pct"] == -0.73
+    assert body["delayed_minutes"] == 15
+    assert body["updated"].endswith("+00:00")
+
+
+def test_json_fallback_has_price_and_nulls(client):
+    body = client.get("/EGX/ABUK.json").get_json()  # Yahoo fallback only
+    assert body["price"] == 77.46
+    assert body["name"] is None and body["volume"] is None
+    assert body["delayed_minutes"] is None
+
+
+def test_json_unknown_ticker_is_404(client):
+    r = client.get("/EGX/KORA.json")
+    assert r.status_code == 404
+    assert r.get_json() == {"error": "No Data Found"}
+
+
+@pytest.mark.parametrize("bad", ["A" * 13 + ".json", "AB-CD.json", "a_b.json"])
+def test_json_invalid_ticker_never_reaches_upstream(client, bad):
+    assert client.get("/EGX/" + bad).status_code == 404
+    assert client.calls == []
+
+
+def test_field_endpoint_returns_plain_text(client, monkeypatch):
+    monkeypatch.setattr(appmod, "fetch_tradingview_quote", lambda t: dict(TV_QUOTE))
+    assert client.get("/EGX/ABUK/change_pct").get_data(as_text=True) == "-0.73"
+    assert client.get("/EGX/ABUK/volume").get_data(as_text=True) == "867313"
+
+
+def test_field_endpoint_rejects_unknown_field_and_null_value(client):
+    assert client.get("/EGX/ABUK/nope").status_code == 404
+    assert client.get("/EGX/ABUK/volume").status_code == 404  # Yahoo fallback: null
+    assert client.calls == ["ABUK.CA"]
+
+
+def test_plain_json_and_field_share_one_upstream_call(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(appmod, "fetch_tradingview_quote", lambda t: calls.append(t) or dict(TV_QUOTE))
+    client.get("/EGX/ABUK")
+    client.get("/EGX/ABUK.json")
+    client.get("/EGX/ABUK/high")
+    assert calls == ["ABUK"]
+
+
+def test_home_page_documents_json_and_field_endpoints(client):
+    html = client.get("/").get_data(as_text=True)
+    assert "/EGX/ABUK.json" in html
+    assert "/EGX/ABUK/change_pct" in html

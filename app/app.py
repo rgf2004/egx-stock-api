@@ -1,18 +1,19 @@
 import re
 from threading import Lock
 
-from datetime import date
+from datetime import date, datetime, timezone
 
-from flask import Flask, Response, render_template
+from flask import Flask, Response, jsonify, render_template
 from cachetools import cached, TTLCache
 
 from sources import (  # noqa: F401  (re-exported so tests can patch them here)
-    fetch_tradingview_price,
+    fetch_tradingview_quote,
     fetch_stock_data_with_suffix,
     find_cairo_ticker_via_yf_search,
 )
 
 app = Flask(__name__)
+app.json.sort_keys = False  # keep QUOTE_FIELDS order in JSON output
 
 # Cache with a TTL of 60 seconds and a max size of 1024
 cache = TTLCache(maxsize=1024, ttl=60)
@@ -23,12 +24,29 @@ cache_lock = Lock()
 # and cost two upstream requests per call.
 TICKER_RE = re.compile(r'^[A-Za-z0-9]{1,12}$')
 
+QUOTE_FIELDS = (
+    "ticker", "name", "price", "change", "change_pct", "open", "high", "low",
+    "volume", "currency", "delayed_minutes", "updated",
+)
+
+
+def _now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _price_only_quote(ticker, price):
+    """Quote for sources that only give a closing price (Yahoo fallback)."""
+    quote = dict.fromkeys(QUOTE_FIELDS)
+    quote.update(ticker=ticker, price=round(float(price), 2), updated=_now())
+    return quote
+
+
 @cached(cache, lock=cache_lock)
-def get_price_for_ticker(ticker):
+def get_quote_for_ticker(ticker):
     """
-    Main logic to fetch stock price.
-    1. Tries TradingView (15-minute delayed).
-    2. Falls back to Yahoo with the .CA suffix (end-of-day).
+    Main logic to fetch a stock quote (a dict of QUOTE_FIELDS), or None.
+    1. Tries TradingView (15-minute delayed, full quote).
+    2. Falls back to Yahoo with the .CA suffix (end-of-day, price only).
     3. If that fails, uses Yahoo search to find the correct symbol on CAI exchange.
     Results are cached.
     """
@@ -36,24 +54,31 @@ def get_price_for_ticker(ticker):
     symbol_with_ca = f"{upper_ticker}.CA"
 
     # 1. TradingView has intraday EGX data; Yahoo is end-of-day only
-    tv_price = fetch_tradingview_price(upper_ticker)
-    if tv_price is not None:
-        return str(round(tv_price, 2))
+    quote = fetch_tradingview_quote(upper_ticker)
+    if quote is not None:
+        return {"ticker": upper_ticker, **quote, "updated": _now()}
 
     # 2. Fall back to Yahoo with .CA first as it's for EGX stocks
     price = fetch_stock_data_with_suffix(symbol_with_ca)
     if price is not None:
-        return str(round(price, 2))
+        return _price_only_quote(upper_ticker, price)
 
     # 3. If no data, try to find the correct symbol via yf.Search
     found_symbol = find_cairo_ticker_via_yf_search(upper_ticker)
     if found_symbol:
         price_from_search = fetch_stock_data_with_suffix(found_symbol)
         if price_from_search is not None:
-            return str(round(price_from_search, 2))
+            return _price_only_quote(upper_ticker, price_from_search)
 
     # 4. If all attempts fail, return None
     return None
+
+
+def get_price_for_ticker(ticker):
+    """Latest price as a string (e.g. "85.5"), or None."""
+    quote = get_quote_for_ticker(ticker)
+    return str(quote["price"]) if quote else None
+
 
 @app.route('/')
 def home():
@@ -71,6 +96,33 @@ def get_stock_price(ticker):
             return "No Data Found", 404
     except Exception as e:
         return "An error occurred while fetching data.", 500
+
+@app.route('/EGX/<ticker>.json')
+def get_stock_quote(ticker):
+    if not TICKER_RE.fullmatch(ticker):
+        return jsonify(error="No Data Found"), 404
+    try:
+        quote = get_quote_for_ticker(ticker)
+    except Exception:
+        return jsonify(error="An error occurred while fetching data."), 500
+    if not quote:
+        return jsonify(error="No Data Found"), 404
+    return jsonify({field: quote[field] for field in QUOTE_FIELDS})
+
+
+@app.route('/EGX/<ticker>/<field>')
+def get_stock_field(ticker, field):
+    """One quote field as plain text, handy for IMPORTDATA / WEBSERVICE."""
+    if not TICKER_RE.fullmatch(ticker) or field not in QUOTE_FIELDS:
+        return "No Data Found", 404
+    try:
+        quote = get_quote_for_ticker(ticker)
+    except Exception:
+        return "An error occurred while fetching data.", 500
+    if not quote or quote[field] is None:
+        return "No Data Found", 404
+    return str(quote[field])
+
 
 @app.route('/sitemap.xml')
 def sitemap():
