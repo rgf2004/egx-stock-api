@@ -17,6 +17,7 @@ def client():
     assert db.init_db("sqlite://")
     keys.ip_limiter.clear()
     keys.email_limiter.clear()
+    keys.auth_fail_limiter.clear()
     yield appmod.app.test_client()
     db.reset_db()
 
@@ -64,14 +65,11 @@ def test_invalid_email_rejected(client, bad):
     assert all_keys() == []
 
 
-def test_resignup_adds_key_without_revoking_and_is_capped(client):
-    for _ in range(keys.MAX_ACTIVE_KEYS_PER_EMAIL):
-        assert signup(client).status_code == 200
+def test_resignup_with_existing_email_is_refused(client):
+    assert signup(client).status_code == 200
     r = signup(client)
     assert r.status_code == 400
-    stored = all_keys()
-    assert len(stored) == keys.MAX_ACTIVE_KEYS_PER_EMAIL
-    assert all(k.revoked_at is None for k in stored)
+    assert len(all_keys()) == 1  # nothing created, nothing revoked
 
 
 def test_signup_rate_limited_per_ip(client):
@@ -119,3 +117,104 @@ def test_unreachable_database_does_not_break_signup_page(monkeypatch):
 def test_home_page_still_uses_shared_stylesheet(client):
     assert "/static/style.css" in client.get("/").get_data(as_text=True)
     assert client.get("/static/style.css").status_code == 200
+
+
+# ---- key management -------------------------------------------------------
+
+def extract_key(response):
+    html = response.get_data(as_text=True)
+    return next(w for w in html.replace("<", " ").replace(">", " ").split() if w.startswith("egx_"))
+
+
+def post(client, path, ip="1.2.3.4", **data):
+    return client.post(path, data=data, headers={"CF-Connecting-IP": ip})
+
+
+@pytest.fixture
+def key1(client):
+    return extract_key(signup(client))
+
+
+def test_manage_login_page(client):
+    r = client.get("/keys")
+    assert r.status_code == 200 and 'name="key"' in r.get_data(as_text=True)
+
+
+def test_manage_lists_own_keys_and_marks_current(client, key1):
+    r = post(client, "/keys", key=key1)
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200 and key1[:8] in html and "المستخدم الآن" in html
+    assert key1 not in html.replace('value="' + key1 + '"', "")  # raw key only in hidden fields
+    assert r.headers["Cache-Control"] == "no-store"
+
+
+@pytest.mark.parametrize("bad", ["", "egx_nope", "x" * 40])
+def test_manage_rejects_bad_key(client, key1, bad):
+    assert post(client, "/keys", key=bad).status_code == 401
+
+
+def test_create_additional_keys_up_to_cap(client, key1):
+    created = [key1]
+    for _ in range(keys.MAX_ACTIVE_KEYS_PER_EMAIL - 1):
+        r = post(client, "/keys/create", key=key1)
+        assert r.status_code == 200
+        created.append(extract_key(r))
+    assert len(set(created)) == keys.MAX_ACTIVE_KEYS_PER_EMAIL
+    r = post(client, "/keys/create", key=key1)
+    assert r.status_code == 400
+    assert len(all_keys()) == keys.MAX_ACTIVE_KEYS_PER_EMAIL
+    # every new key can open the management screen
+    assert all(post(client, "/keys", key=k).status_code == 200 for k in created)
+
+
+def test_lost_key_can_be_revoked_with_another_key(client, key1):
+    key2 = extract_key(post(client, "/keys/create", key=key1))
+    lost = next(k for k in all_keys() if k.key_hash == keys.hash_key(key1))
+    r = post(client, "/keys/revoke", key=key2, key_id=lost.id)
+    assert r.status_code == 200 and "تم إلغاء المفتاح" in r.get_data(as_text=True)
+    assert post(client, "/keys", key=key1).status_code == 401  # revoked key is dead
+    assert post(client, "/keys", key=key2).status_code == 200
+
+
+def test_revoking_frees_a_slot(client, key1):
+    for _ in range(keys.MAX_ACTIVE_KEYS_PER_EMAIL - 1):
+        post(client, "/keys/create", key=key1)
+    assert post(client, "/keys/create", key=key1).status_code == 400
+    victim = [k for k in all_keys() if k.key_hash != keys.hash_key(key1)][0]
+    assert post(client, "/keys/revoke", key=key1, key_id=victim.id).status_code == 200
+    assert post(client, "/keys/create", key=key1).status_code == 200
+
+
+def test_last_active_key_cannot_be_revoked(client, key1):
+    only = all_keys()[0]
+    r = post(client, "/keys/revoke", key=key1, key_id=only.id)
+    assert r.status_code == 400
+    assert post(client, "/keys", key=key1).status_code == 200
+
+
+def test_cannot_revoke_or_see_another_users_keys(client, key1):
+    other = extract_key(signup(client, "other@example.com", ip="5.5.5.5"))
+    others_row = next(k for k in all_keys() if k.key_hash == keys.hash_key(other))
+    r = post(client, "/keys/revoke", key=key1, key_id=others_row.id)
+    assert r.status_code == 404
+    assert post(client, "/keys", key=other).status_code == 200  # still active
+    assert other[:8] not in post(client, "/keys", key=key1).get_data(as_text=True)
+
+
+def test_revoke_bad_id_is_handled(client, key1):
+    assert post(client, "/keys/revoke", key=key1, key_id="abc").status_code == 404
+    assert post(client, "/keys/revoke", key=key1, key_id="99999").status_code == 404
+
+
+def test_wrong_key_attempts_are_rate_limited(client):
+    for _ in range(20):
+        assert post(client, "/keys", key="egx_wrong").status_code == 401
+    assert post(client, "/keys", key="egx_wrong").status_code == 429
+
+
+def test_management_disabled_without_database(monkeypatch):
+    db.reset_db()
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    c = appmod.app.test_client()
+    assert c.get("/keys").status_code == 200
+    assert post(c, "/keys", key="egx_x").status_code == 503

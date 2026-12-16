@@ -24,7 +24,7 @@ A key architectural feature is the caching and lookup logic. For each request to
 4.  If that fails, it falls back to Yahoo with the `.CA` suffix (e.g., `ORWE.CA`), then to `yfinance.Search` to find the correct symbol on the Cairo exchange ('CAI').
 5.  All three endpoints share one cached quote per ticker (`get_quote_for_ticker`). The Yahoo fallback fills only `price`; other fields are null. The plain endpoint returns the price as a string rounded to 2 decimals, or 404 "No Data Found".
 
-Other routes: `/signup` (email -> API key shown once; unlinked, noindex, optional keys), `/sitemap.xml` and two Google Search Console verification pages.
+Other routes: `/signup` (email -> first API key shown once) and `/keys` (list, create and revoke keys; authenticated by an existing active key, since emails are not verified yet). Both are unlinked from the home page, noindex, and keys are optional, `/sitemap.xml` and two Google Search Console verification pages.
 
 ## Building and Running
 

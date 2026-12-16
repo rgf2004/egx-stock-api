@@ -1,0 +1,35 @@
+{% extends "layout.html" %}
+{% block title %}إدارة المفاتيح{% endblock %}
+{% block heading %}مفاتيحك{% endblock %}
+{% block content %}
+{% if notice %}<p><strong>{{ notice }}</strong></p>{% endif %}
+{% if error %}<p><strong>{{ error }}</strong></p>{% endif %}
+<div style="overflow-x:auto">
+<table>
+    <thead><tr><th>المفتاح</th><th>تاريخ الإنشاء</th><th>الحالة</th><th></th></tr></thead>
+    <tbody>
+    {% for k in keys %}
+    <tr>
+        <td dir="ltr"><code>{{ k.prefix }}…</code>{% if k.id == auth_key_id %} (المستخدم الآن){% endif %}</td>
+        <td dir="ltr">{{ k.created_at.strftime('%Y-%m-%d') }}</td>
+        <td>{% if k.revoked_at %}ملغى{% else %}نشط{% endif %}</td>
+        <td>
+            {% if not k.revoked_at %}
+            <form method="post" action="{{ url_for('signup.revoke') }}">
+                <input type="hidden" name="key" value="{{ raw_key }}">
+                <input type="hidden" name="key_id" value="{{ k.id }}">
+                <button type="submit">إلغاء</button>
+            </form>
+            {% endif %}
+        </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+<form method="post" action="{{ url_for('signup.create_key') }}">
+    <input type="hidden" name="key" value="{{ raw_key }}">
+    <button type="submit">إنشاء مفتاح جديد</button>
+</form>
+<p>إذا ضاع أحد مفاتيحك فألغِه من هنا. لا يمكن إلغاء آخر مفتاح نشط، فأنشئ مفتاحاً جديداً أولاً.</p>
+{% endblock %}

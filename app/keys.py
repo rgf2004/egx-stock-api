@@ -6,20 +6,21 @@ import threading
 import time
 from collections import defaultdict, deque
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 
-from db import ApiKey, User
+from db import ApiKey, User, utcnow
 
 # Email verification is postponed, so keep a loose syntax check only.
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MAX_EMAIL_LEN = 254
-MAX_ACTIVE_KEYS_PER_EMAIL = 3
+MAX_ACTIVE_KEYS_PER_EMAIL = 5
 SIGNUPS_PER_IP_PER_HOUR = 5
 SIGNUPS_PER_EMAIL_PER_HOUR = 5
 
 
 class SignupError(Exception):
-    """Signup refused. `code` is one of: invalid_email, too_many_keys, rate_limited."""
+    """Refused. `code` is one of: invalid_email, email_exists, too_many_keys,
+    rate_limited, invalid_key, last_key, not_found."""
 
     def __init__(self, code):
         super().__init__(code)
@@ -68,30 +69,78 @@ class SlidingWindowLimiter:
 
 ip_limiter = SlidingWindowLimiter(SIGNUPS_PER_IP_PER_HOUR)
 email_limiter = SlidingWindowLimiter(SIGNUPS_PER_EMAIL_PER_HOUR)
+# Wrong-key attempts on the management screen, per client IP.
+auth_fail_limiter = SlidingWindowLimiter(20)
+
+
+def _active_keys(session, user_id):
+    return session.scalars(
+        select(ApiKey).where(ApiKey.user_id == user_id, ApiKey.revoked_at.is_(None))
+    ).all()
+
+
+def _new_key(session, user_id):
+    key = generate_key()
+    session.add(ApiKey(user_id=user_id, key_hash=hash_key(key), prefix=key[:8]))
+    return key
 
 
 def create_key_for_email(session, raw_email, client_ip):
-    """Create a user (if new) and a new key. Returns the raw key (shown once)."""
+    """First signup for an email: create the user and the first key.
+
+    An email that already exists is refused: without email verification we
+    cannot tell the owner from someone else, so extra keys are created from
+    the management screen by proving possession of an existing key.
+    """
     email = normalize_email(raw_email)
     if not ip_limiter.allow(client_ip) or not email_limiter.allow(email):
         raise SignupError("rate_limited")
+    if session.scalar(select(User).where(User.email == email)):
+        raise SignupError("email_exists")
+    user = User(email=email)
+    session.add(user)
+    session.flush()
+    return _new_key(session, user.id)
 
-    user = session.scalar(select(User).where(User.email == email))
-    if user is None:
-        user = User(email=email)
-        session.add(user)
-        session.flush()
-    else:
-        active = session.scalar(
-            select(func.count()).select_from(ApiKey).where(
-                ApiKey.user_id == user.id, ApiKey.revoked_at.is_(None)
-            )
+
+def authenticate(session, raw_key, client_ip):
+    """Return the active ApiKey for a raw key, or raise SignupError('invalid_key')."""
+    raw_key = (raw_key or "").strip()
+    found = None
+    if raw_key:
+        found = session.scalar(
+            select(ApiKey).where(ApiKey.key_hash == hash_key(raw_key), ApiKey.revoked_at.is_(None))
         )
-        # Never revoke existing keys on re-signup: without email verification
-        # that would let anyone disable another person's key.
-        if active >= MAX_ACTIVE_KEYS_PER_EMAIL:
-            raise SignupError("too_many_keys")
+    if found is None:
+        if not auth_fail_limiter.allow(client_ip):
+            raise SignupError("rate_limited")
+        raise SignupError("invalid_key")
+    return found
 
-    key = generate_key()
-    session.add(ApiKey(user_id=user.id, key_hash=hash_key(key), prefix=key[:8]))
-    return key
+
+def list_keys(session, auth_key):
+    return session.scalars(
+        select(ApiKey).where(ApiKey.user_id == auth_key.user_id).order_by(ApiKey.id)
+    ).all()
+
+
+def create_additional_key(session, auth_key):
+    if len(_active_keys(session, auth_key.user_id)) >= MAX_ACTIVE_KEYS_PER_EMAIL:
+        raise SignupError("too_many_keys")
+    return _new_key(session, auth_key.user_id)
+
+
+def revoke_key(session, auth_key, key_id):
+    """Revoke one of the caller's own keys. The last active key cannot be revoked
+    (the user would be locked out of this screen); create a new one first."""
+    target = session.scalar(
+        select(ApiKey).where(ApiKey.id == key_id, ApiKey.user_id == auth_key.user_id)
+    )
+    if target is None:
+        raise SignupError("not_found")
+    if target.revoked_at is not None:
+        return target
+    if len(_active_keys(session, auth_key.user_id)) <= 1:
+        raise SignupError("last_key")
+    target.revoked_at = utcnow()
+    return target
