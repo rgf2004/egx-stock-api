@@ -1,0 +1,11 @@
+{% extends "layout.html" %}
+{% block title %}تم إنشاء المفتاح{% endblock %}
+{% block heading %}تم إنشاء مفتاحك{% endblock %}
+{% block content %}
+<p><strong>انسخ المفتاح الآن. لن يُعرض مرة أخرى</strong>، ولا يمكن استرجاعه إذا فقدته (يمكنك إنشاء مفتاح جديد).</p>
+<p dir="ltr"><code id="key">{{ key }}</code></p>
+<h3>طريقة الاستخدام</h3>
+<p dir="ltr"><code>=IMPORTDATA("https://stocks.one23.fyi/EGX/ABUK?key={{ key }}")</code></p>
+<p dir="ltr"><code>curl -H "X-API-Key: {{ key }}" https://stocks.one23.fyi/EGX/ABUK.json</code></p>
+<p>المفتاح اختياري حالياً. لا تشاركه مع أحد.</p>
+{% endblock %}

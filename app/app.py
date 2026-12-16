@@ -6,6 +6,8 @@ from datetime import date, datetime, timezone
 from flask import Flask, Response, jsonify, render_template
 from cachetools import cached, TTLCache
 
+from signup import bp as signup_bp
+
 from sources import (  # noqa: F401  (re-exported so tests can patch them here)
     fetch_tradingview_quote,
     fetch_stock_data_with_suffix,
@@ -13,6 +15,7 @@ from sources import (  # noqa: F401  (re-exported so tests can patch them here)
 )
 
 app = Flask(__name__)
+app.register_blueprint(signup_bp)
 app.json.sort_keys = False  # keep QUOTE_FIELDS order in JSON output
 
 # Cache with a TTL of 60 seconds and a max size of 1024
