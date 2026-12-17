@@ -10,7 +10,7 @@ from flask import (
 import db
 from keys import (
     AccountError, create_account, create_additional_key, get_user, list_keys,
-    login, revoke_key,
+    login, revoke_key, usage_summary,
 )
 
 bp = Blueprint("signup", __name__)
@@ -140,7 +140,11 @@ def _with_account(action):
 
 
 def _account_page(dbs, user, status=200, error=None):
-    return _page("account.html", status, keys=list_keys(dbs, user), email=user.email, error=error)
+    from access import usage as usage_counter  # imported here: access imports this module
+    usage_counter.flush()  # save pending in-memory counts so the page is current
+    key_rows = list_keys(dbs, user)
+    return _page("account.html", status, keys=key_rows, usage=usage_summary(dbs, key_rows),
+                 email=user.email, error=error)
 
 
 @bp.route("/account")
@@ -173,6 +177,8 @@ def revoke(key_id):
         except AccountError as e:
             text, status = ERRORS[e.code]
             return _account_page(dbs, user, status, text)
+        from access import key_cache  # imported here: access imports this module
+        key_cache.clear()  # a revoked key stops working immediately
         flash("تم إلغاء المفتاح.")
         return redirect(url_for("signup.account"))
 

@@ -5,12 +5,13 @@ import re
 import secrets
 import threading
 import time
-from collections import defaultdict, deque
+from collections import deque
+from datetime import datetime, timezone
 
 from sqlalchemy import select
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from db import ApiKey, User, utcnow
+from db import ApiKey, ApiKeyUsage, User, utcnow
 
 # Email verification is postponed, so keep a loose syntax check only.
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -79,24 +80,38 @@ class SlidingWindowLimiter:
     def __init__(self, limit, window_seconds=3600):
         self.limit = limit
         self.window = window_seconds
-        self._hits = defaultdict(deque)
+        self._hits = {}
         self._lock = threading.Lock()
+        self._ops = 0
 
     def _trim(self, hits, now):
         while hits and now - hits[0] >= self.window:
             hits.popleft()
 
+    def _prune(self, now):
+        """Drop buckets with no recent hits so the dict cannot grow forever."""
+        for key in list(self._hits):
+            hits = self._hits[key]
+            self._trim(hits, now)
+            if not hits:
+                del self._hits[key]
+
     def is_blocked(self, key, now=None):
         now = time.monotonic() if now is None else now
         with self._lock:
-            hits = self._hits[key]
+            hits = self._hits.get(key)
+            if not hits:
+                return False
             self._trim(hits, now)
             return len(hits) >= self.limit
 
     def hit(self, key, now=None):
         now = time.monotonic() if now is None else now
         with self._lock:
-            hits = self._hits[key]
+            self._ops += 1
+            if self._ops % 1000 == 0:
+                self._prune(now)
+            hits = self._hits.setdefault(key, deque())
             self._trim(hits, now)
             hits.append(now)
 
@@ -106,6 +121,18 @@ class SlidingWindowLimiter:
             return False
         self.hit(key, now)
         return True
+
+    def info(self, key, now=None):
+        """(hits in the window, seconds until the oldest hit expires)."""
+        now = time.monotonic() if now is None else now
+        with self._lock:
+            hits = self._hits.get(key)
+            if not hits:
+                return 0, 0
+            self._trim(hits, now)
+            if not hits:
+                return 0, 0
+            return len(hits), max(1, int(self.window - (now - hits[0]) + 0.999))
 
     def clear(self):
         with self._lock:
@@ -188,3 +215,22 @@ def revoke_key(session, user, key_id):
     if target.revoked_at is None:
         target.revoked_at = utcnow()
     return target
+
+
+def usage_summary(session, key_rows):
+    """{key_id: (requests today, requests this month)} in UTC."""
+    ids = [k.id for k in key_rows]
+    if not ids:
+        return {}
+    today = datetime.now(timezone.utc).date()
+    month_start = today.replace(day=1)
+    rows = session.execute(
+        select(ApiKeyUsage.key_id, ApiKeyUsage.day, ApiKeyUsage.requests)
+        .where(ApiKeyUsage.key_id.in_(ids), ApiKeyUsage.day >= month_start)
+    ).all()
+    summary = {i: [0, 0] for i in ids}
+    for key_id, day, requests in rows:
+        summary[key_id][1] += requests
+        if day == today:
+            summary[key_id][0] += requests
+    return {i: tuple(v) for i, v in summary.items()}
