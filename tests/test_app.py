@@ -34,6 +34,9 @@ def client(monkeypatch):
     monkeypatch.setattr(appmod, "fetch_tradingview_quote", lambda t: None)
     monkeypatch.setattr(appmod, "find_cairo_ticker_via_yf_search", lambda q: None)
     appmod.cache.clear()
+    listing = [{"ticker": "ABUK", "name": "Abou Kir Fertilizers"}, {"ticker": "ORWE", "name": "Oriental Weavers"}]
+    monkeypatch.setattr(appmod, "fetch_tradingview_listing", lambda: list(listing))
+    appmod._listing.update(stocks=None, expires=0.0)
     c = appmod.app.test_client()
     c.calls = calls
     return c
@@ -177,3 +180,72 @@ def test_status_reflects_the_source_that_answered(client, monkeypatch):
 
 def test_home_links_to_status(client):
     assert 'href="/status"' in client.get("/").get_data(as_text=True)
+
+
+PAGE_QUOTE = {"name": "Abou Kir", "price": 85.5, "change": 1.0, "change_pct": 1.18, "open": 84.0,
+            "high": 86.0, "low": 83.5, "volume": 1000, "currency": "EGP", "delayed_minutes": 15}
+
+
+def test_stock_page_shows_price_formulas_and_seo_tags(client, monkeypatch):
+    monkeypatch.setattr(appmod, "fetch_tradingview_quote", lambda t: dict(PAGE_QUOTE))
+    r = client.get("/stock/ABUK")
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200
+    assert "85.5" in html and "Abou Kir Fertilizers" in html
+    assert '=IMPORTDATA("https://stocks.one23.fyi/EGX/ABUK")' in html
+    assert '=WEBSERVICE("https://stocks.one23.fyi/EGX/ABUK")' in html
+    assert '<link rel="canonical" href="https://stocks.one23.fyi/stock/ABUK">' in html
+    assert "BreadcrumbList" in html and 'name="robots" content="noindex"' not in html
+
+
+def test_stock_page_lowercase_redirects_to_uppercase(client):
+    r = client.get("/stock/abuk")
+    assert r.status_code == 301 and r.headers["Location"].endswith("/stock/ABUK")
+
+
+def test_unknown_or_invalid_ticker_is_404_without_upstream_quote_calls(client):
+    assert client.get("/stock/NOPE").status_code == 404
+    assert client.get("/stock/bad-ticker!").status_code == 404
+    assert client.calls == []
+
+
+def test_stock_page_without_a_quote_still_renders(client):
+    client.get("/EGX/NOPE")  # warm nothing; fixture's TradingView returns None, Yahoo only knows ABUK.CA
+    r = client.get("/stock/ORWE")
+    assert r.status_code == 200 and "لا يوجد سعر متاح" in r.get_data(as_text=True)
+
+
+def test_stock_pages_are_503_when_the_list_is_unavailable(client, monkeypatch):
+    monkeypatch.setattr(appmod, "fetch_tradingview_listing", lambda: None)
+    assert client.get("/stock/ABUK").status_code == 503
+    assert client.get("/stocks").status_code == 503
+
+
+def test_stock_index_lists_all_tickers(client):
+    html = client.get("/stocks").get_data(as_text=True)
+    assert 'href="/stock/ABUK"' in html and 'href="/stock/ORWE"' in html
+
+
+def test_sitemap_lists_stock_pages(client):
+    xml = client.get("/sitemap.xml").get_data(as_text=True)
+    for path in ("/", "/stocks", "/stock/ABUK", "/stock/ORWE"):
+        assert f"<loc>https://stocks.one23.fyi{path}</loc>" in xml
+
+
+def test_listing_is_cached_and_failures_are_not(client, monkeypatch):
+    calls = []
+
+    def listing():
+        calls.append(1)
+        return None if len(calls) == 1 else [{"ticker": "ABUK", "name": "A"}]
+
+    monkeypatch.setattr(appmod, "fetch_tradingview_listing", listing)
+    appmod._listing.update(stocks=None, expires=0.0)
+    assert client.get("/stocks").status_code == 503   # failure, not cached
+    assert client.get("/stocks").status_code == 200   # retried and cached
+    client.get("/stocks"); client.get("/sitemap.xml")
+    assert len(calls) == 2
+
+
+def test_home_links_to_stock_index(client):
+    assert 'href="/stocks"' in client.get("/").get_data(as_text=True)
