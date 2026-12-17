@@ -24,7 +24,7 @@ A key architectural feature is the caching and lookup logic. For each request to
 4.  If that fails, it falls back to Yahoo with the `.CA` suffix (e.g., `ORWE.CA`), then to `yfinance.Search` to find the correct symbol on the Cairo exchange ('CAI').
 5.  All three endpoints share one cached quote per ticker (`get_quote_for_ticker`). The Yahoo fallback fills only `price`; other fields are null. The plain endpoint returns the price as a string rounded to 2 decimals, or 404 "No Data Found".
 
-Other routes: `/signup` (email -> account + first API key shown once), `/signin` (sign in with an active API key; no passwords, emails are not verified yet), `/account` (list, create, revoke keys; session cookie, CSRF-protected POSTs), `/signout`. Home-page links to these only appear when `DATABASE_URL` is set. Set `SECRET_KEY` (and `SESSION_COOKIE_SECURE=1` behind HTTPS) in production; keys are optional. Other routes: `/sitemap.xml` and two Google Search Console verification pages.
+Other routes: `/signup` (email + password + confirmation -> account and a first API key shown once), `/signin` (email + password), `/account` (list, create, revoke API keys), `/signout`. Passwords are hashed with PBKDF2 (`keys.PASSWORD_HASH_METHOD`); there is no password reset until email verification exists. Sessions are a signed cookie holding the user id; POSTs on `/account*` and `/signout` are CSRF-protected. Home-page links to these pages only appear when `DATABASE_URL` is set. Set `SECRET_KEY` (and `SESSION_COOKIE_SECURE=1` behind HTTPS) in production. API keys are optional for the price endpoints. Other routes: `/sitemap.xml` and two Google Search Console verification pages.
 
 ## Building and Running
 

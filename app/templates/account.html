@@ -2,6 +2,7 @@
 {% block title %}حسابي{% endblock %}
 {% block heading %}مفاتيحك{% endblock %}
 {% block content %}
+<p dir="ltr"><small>{{ email }}</small></p>
 {% for message in get_flashed_messages() %}<p class="notice">{{ message }}</p>{% endfor %}
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
 <div class="table-wrap">
@@ -10,7 +11,7 @@
     <tbody>
     {% for k in keys %}
     <tr>
-        <td><code dir="ltr">{{ k.prefix }}…</code>{% if k.id == current_id %} <small>(المستخدم الآن)</small>{% endif %}</td>
+        <td><code dir="ltr">{{ k.prefix }}…</code></td>
         <td dir="ltr">{{ k.created_at.strftime('%Y-%m-%d') }}</td>
         <td>{% if k.revoked_at %}ملغى{% else %}نشط{% endif %}</td>
         <td>
@@ -30,5 +31,5 @@
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <button type="submit">إنشاء مفتاح جديد</button>
 </form>
-<p>إذا ضاع أحد مفاتيحك فألغِه من هنا. لا يمكن إلغاء آخر مفتاح نشط، فأنشئ مفتاحاً جديداً أولاً.</p>
+<p>إذا ضاع أحد مفاتيحك فألغِه من هنا وأنشئ مفتاحاً جديداً. يمكنك الاحتفاظ حتى 5 مفاتيح نشطة.</p>
 {% endblock %}

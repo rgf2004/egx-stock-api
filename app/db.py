@@ -29,6 +29,7 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(254), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     # Email verification is postponed; stays NULL until it is built.
     verified_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
