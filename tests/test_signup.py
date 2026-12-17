@@ -321,3 +321,7 @@ def test_static_assets_are_versioned(client):
     assert re.search(r'/static/style\.css\?v=\d+', html)
     assert re.search(r'/static/app\.js\?v=\d+', html)
     assert client.get("/static/style.css?v=123").status_code == 200
+
+
+def test_signup_page_shows_privacy_note(client):
+    assert 'id="privacy-note"' in client.get("/signup").get_data(as_text=True)
