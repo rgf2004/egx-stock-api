@@ -140,6 +140,8 @@ def _with_account(action):
 
 
 def _account_page(dbs, user, status=200, error=None):
+    from access import usage as usage_counter  # imported here: access imports this module
+    usage_counter.flush()  # save pending in-memory counts so the page is current
     key_rows = list_keys(dbs, user)
     return _page("account.html", status, keys=key_rows, usage=usage_summary(dbs, key_rows),
                  email=user.email, error=error)

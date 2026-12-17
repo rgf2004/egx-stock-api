@@ -130,7 +130,6 @@ def test_usage_shows_on_the_account_page(web):
     key = new_key(web)
     for _ in range(2):
         web.get(f"/EGX/ABUK?key={key}")
-    access.usage.flush()
     html = web.get("/account").get_data(as_text=True)
     assert '<td dir="ltr">2</td>' in html
 
