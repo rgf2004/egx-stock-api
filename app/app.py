@@ -2,11 +2,12 @@ import os
 import re
 import secrets
 from datetime import timedelta
+from pathlib import Path
 from threading import Lock
 
 from datetime import date, datetime, timezone
 
-from flask import Flask, Response, jsonify, render_template
+from flask import Flask, Response, jsonify, render_template, url_for
 from cachetools import cached, TTLCache
 
 from signup import bp as signup_bp
@@ -29,6 +30,20 @@ app.config.update(
     PERMANENT_SESSION_LIFETIME=timedelta(days=30),
 )
 app.register_blueprint(signup_bp)
+
+
+@app.context_processor
+def static_helpers():
+    def static_v(filename):
+        """Static file URL with a version (file mtime), so browsers never keep a
+        stale stylesheet or script after a change or a deploy."""
+        try:
+            version = int((Path(app.static_folder) / filename).stat().st_mtime)
+        except OSError:
+            version = 0
+        return url_for("static", filename=filename, v=version)
+
+    return {"static_v": static_v}
 app.json.sort_keys = False  # keep QUOTE_FIELDS order in JSON output
 
 # Cache with a TTL of 60 seconds and a max size of 1024

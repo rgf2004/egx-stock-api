@@ -314,3 +314,10 @@ def test_home_shows_account_links_when_signed_in(client):
     html = client.get("/").get_data(as_text=True)
     assert 'href="/account"' in html and "تسجيل الخروج" in html
     assert 'href="/signin"' not in html
+
+
+def test_static_assets_are_versioned(client):
+    html = client.get("/").get_data(as_text=True)
+    assert re.search(r'/static/style\.css\?v=\d+', html)
+    assert re.search(r'/static/app\.js\?v=\d+', html)
+    assert client.get("/static/style.css?v=123").status_code == 200
