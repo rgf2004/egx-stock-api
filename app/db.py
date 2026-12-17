@@ -7,9 +7,9 @@ import os
 import threading
 from typing import Optional
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, String, create_engine
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, create_engine
 from sqlalchemy.orm import (
     DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker,
 )
@@ -50,6 +50,16 @@ class ApiKey(Base):
     last_used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
     user: Mapped[User] = relationship(back_populates="keys")
+
+
+class ApiKeyUsage(Base):
+    """Requests per API key per UTC day (written in batches)."""
+
+    __tablename__ = "api_key_usage"
+
+    key_id: Mapped[int] = mapped_column(ForeignKey("api_keys.id"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    requests: Mapped[int] = mapped_column(Integer, default=0)
 
 
 _lock = threading.Lock()

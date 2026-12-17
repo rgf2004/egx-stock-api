@@ -11,6 +11,7 @@ from flask import Flask, Response, jsonify, render_template, url_for
 from cachetools import cached, TTLCache
 
 from signup import bp as signup_bp
+import access
 import log_redaction
 
 from sources import (  # noqa: F401  (re-exported so tests can patch them here)
@@ -32,6 +33,7 @@ app.config.update(
 )
 app.register_blueprint(signup_bp)
 log_redaction.install(app)  # never log API keys
+access.init_app(app)  # API key checks and rate limits on the price endpoints
 
 
 @app.context_processor
