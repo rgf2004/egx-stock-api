@@ -1,12 +1,8 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-    <meta charset="UTF-8">
+{% extends "layout.html" %}
+{% block head %}
     <title>أسعار الأسهم | أسعار الأسهم في البورصة المصرية</title>
     <meta name="description" content="احصل على أسعار الأسهم في البورصة المصرية وقم بدمجها في جداول بيانات جوجل شيت أو  ميكروسوفت إكسيل بطريقة سهلة وبسيطة">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="canonical" href="https://stocks.one23.fyi/" />
-	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css">
 
 	<!-- Primary Meta Tags -->
 	<meta name="title" content="أسعار الأسهم | أسعار الأسهم في البورصة المصرية" />
@@ -25,53 +21,56 @@
 	<meta property="twitter:title" content="أسعار الأسهم | أسعار الأسهم في البورصة المصرية" />
 	<meta property="twitter:description" content="احصل على أسعار الأسهم في البورصة المصرية وقم بدمجها في جداول بيانات جوجل شيت أو  ميكروسوفت إكسيل بطريقة سهلة وبسيطة" />
 	<meta property="twitter:image" content="https://stocks.one23.fyi/static/images/excel.jpg" />
+{% endblock %}
 
-	<!-- Meta Tags Generated with https://metatags.io -->
-
-
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-	 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M0 0h24v24H0z' fill='none'/%3E%3Cpath d='M14 13h3v7h-3zM10 6h3v14h-3zM6 10h3v10H6zM18 3h3v17h-3z'/%3E%3C/svg%3E">
-</head>
-<body>
-<header>
-    {% include "_nav.html" %}
+{% block page_header %}
+<header class="page-header">
     <h1>أسعار الأسهم بالبورصة المصرية</h1>
-    <p>API بسيطة للحصول على آخر أسعار الأسهم في البورصة المصرية (بتأخير حوالي 15 دقيقة أثناء ساعات التداول). </p>
+    <p class="lede">API بسيطة للحصول على آخر أسعار الأسهم في البورصة المصرية (بتأخير حوالي 15 دقيقة أثناء ساعات التداول).</p>
+    <div class="hero-actions">
+        <span class="hero-url">https://stocks.one23.fyi/EGX/ABUK</span>
+        <a class="btn btn-secondary btn-sm" href="/EGX/ABUK" target="_blank" rel="noopener">جرّب المثال</a>
+    </div>
 </header>
-<main>
-	<h3>طريقة الاستخدام</h3>
+{% endblock %}
 
-	<p>قم بإضافة رمز السهم (Ticker) بجانب عنوان الموقع وسيُرجع الموقع آخر سعر للسهم.</p>
-	<p>كمثال، إذا كان رمز سهم شركة النساجون الشرقيون هو  ORWE، سيكون عنوان الموقع كالتالي: https://stocks.one23.fyi/EGX/ORWE.</p>
-	<p>عند كتابة هذا العنوان في المتصفح، سيُرجع الموقع آخر سعر للسهم.</p>
-	<p>يرجى ملاحظة أنه يجب استبدال "ORWE" برمز السهم الفعلي للشركة التي ترغب في الاستعلام عن سعره.</p>
-	<img src="{{ url_for('static', filename='images/browser.jpg') }}" alt="ﻢﺛﺎﻟ ﻢﻧ ﺎﻠﻤﺘﺼﻔﺣ">	
-	<br>
+{% block content %}
+<section class="card">
+    <h2>طريقة الاستخدام</h2>
+    <p>قم بإضافة رمز السهم (Ticker) بجانب عنوان الموقع وسيُرجع الموقع آخر سعر للسهم.</p>
+    <p>كمثال، إذا كان رمز سهم شركة النساجون الشرقيون هو ORWE، سيكون عنوان الموقع كالتالي: <code>https://stocks.one23.fyi/EGX/ORWE</code></p>
+    <p>عند كتابة هذا العنوان في المتصفح، سيُرجع الموقع آخر سعر للسهم.</p>
+    <p>يرجى ملاحظة أنه يجب استبدال "ORWE" برمز السهم الفعلي للشركة التي ترغب في الاستعلام عن سعره.</p>
+    <img src="{{ url_for('static', filename='images/browser.jpg') }}" alt="مثال من المتصفح" width="530" height="105" loading="lazy">
+</section>
 
+<section class="card">
+    <h2>أمثلة</h2>
+    <ul>
+        <li>شركة أبو قير: <a href="https://stocks.one23.fyi/EGX/ABUK" target="_blank" rel="noopener" dir="ltr">https://stocks.one23.fyi/EGX/ABUK</a></li>
+        <li>شركة الإسكندرية للحاويات: <a href="https://stocks.one23.fyi/EGX/ALCN" target="_blank" rel="noopener" dir="ltr">https://stocks.one23.fyi/EGX/ALCN</a></li>
+        <li>شركة المصرية للاتصالات: <a href="https://stocks.one23.fyi/EGX/ETEL" target="_blank" rel="noopener" dir="ltr">https://stocks.one23.fyi/EGX/ETEL</a></li>
+    </ul>
+</section>
 
-    <h3>أمثلة</h3>
+<section class="card">
+    <h2>كيفية الحصول على سعر السهم من خلال جوجل شيت</h2>
+    <p class="inline-code" dir="ltr"><code>=IMPORTDATA("https://stocks.one23.fyi/EGX/OLFI")</code></p>
+    <img src="{{ url_for('static', filename='images/google.jpg') }}" alt="مثال من جوجل شيت" width="566" height="115" loading="lazy">
+</section>
 
-    <p>شركة أبو قير: <a href="https://stocks.one23.fyi/EGX/ABUK" target="_blank">https://stocks.one23.fyi/EGX/ABUK</a></p>
-    <p>شركة الإسكندرية للحاويات: <a href="https://stocks.one23.fyi/EGX/ALCN" target="_blank">https://stocks.one23.fyi/EGX/ALCN</a></p>
-    <p>شركة المصرية للاتصالات: <a href="https://stocks.one23.fyi/EGX/ETEL" target="_blank">https://stocks.one23.fyi/EGX/ETEL</a></p>
+<section class="card">
+    <h2>كيفية الحصول على سعر السهم من خلال ميكروسوفت إكسيل</h2>
+    <p class="inline-code" dir="ltr"><code>=WEBSERVICE("https://stocks.one23.fyi/EGX/GBCO")</code></p>
+    <img src="{{ url_for('static', filename='images/excel.jpg') }}" alt="مثال من ميكروسوفت إكسل" width="601" height="112" loading="lazy">
+</section>
 
-    <br>
-
-    <h2> كيفية الحصول على سعر السهم من خلال جوجل شيت. </h2>
-	<p dir="ltr"><code>=IMPORTDATA("https://stocks.one23.fyi/EGX/OLFI")</code></p>
-	<img src="{{ url_for('static', filename='images/google.jpg') }}" alt="مثال من جوجل شيت">
-
-    <h2> كيفية الحصول على سعر السهم من خلال ميكروسوفت إكسيل. </h2>
-    <p dir="ltr"><code>=WEBSERVICE("https://stocks.one23.fyi/EGX/GBCO")</code></p>
-	<img src="{{ url_for('static', filename='images/excel.jpg') }}" alt="مثال من ميكروسوفت إكسل">
-	
-	<br>
-	<br>
-	<h2> بيانات إضافية عن السهم. </h2>
-	<p>بالإضافة إلى السعر، يمكنك الحصول على نسبة التغيّر وأعلى وأدنى سعر وحجم التداول واسم الشركة.</p>
-	<h3>صيغة JSON (للمطورين والتطبيقات)</h3>
-	<p dir="ltr"><code>https://stocks.one23.fyi/EGX/ABUK.json</code></p>
-	<pre class="json-example" dir="ltr"><code>{
+<section class="card">
+    <h2>بيانات إضافية عن السهم</h2>
+    <p>بالإضافة إلى السعر، يمكنك الحصول على نسبة التغيّر وأعلى وأدنى سعر وحجم التداول واسم الشركة.</p>
+    <h3>صيغة JSON (للمطورين والتطبيقات)</h3>
+    <p class="inline-code" dir="ltr"><code>https://stocks.one23.fyi/EGX/ABUK.json</code></p>
+    <pre class="json-example" dir="ltr"><code>{
   "ticker": "ABUK",
   "name": "Abou Kir Fertilizers &amp; Chemical Industries Co.",
   "price": 68.0,
@@ -85,40 +84,44 @@
   "delayed_minutes": 15,
   "updated": "2026-12-15T07:46:07+00:00"
 }</code></pre>
-	<p>الحقل <code>updated</code> هو وقت جلب البيانات بواسطة الخدمة (UTC)، والحقل <code>delayed_minutes</code> هو مدة التأخير. إذا لم يتوفر سعر لحظي يُعرض آخر إغلاق فقط وتكون باقي الحقول فارغة (null).</p>
-	<h3>قيمة واحدة كنص (لجوجل شيت وإكسيل)</h3>
-	<p>أضف اسم الحقل بعد رمز السهم لتحصل على قيمته فقط كنص:</p>
-	<p dir="ltr"><code>=IMPORTDATA("https://stocks.one23.fyi/EGX/ABUK/change_pct")</code></p>
-	<p dir="ltr"><code>=WEBSERVICE("https://stocks.one23.fyi/EGX/ABUK/volume")</code></p>
-	<p>الحقول المتاحة: <code>price</code> ، <code>change</code> ، <code>change_pct</code> ، <code>open</code> ، <code>high</code> ، <code>low</code> ، <code>volume</code> ، <code>name</code> ، <code>currency</code> ، <code>delayed_minutes</code> ، <code>updated</code>.</p>
-	<br>
-	<br>
-	<h3>لماذا تستخدم هذه الخدمة:</h3>
-	<p>API بسيطة وسهلة الاستخدام.</p>
-	<p>لا تحتاج إلى تحليل البيانات فالAPI  تعيد نصًا فقط (سعر السهم).</p>
-	<p>لا توجد حدود استخدام.*</p>
-	<p>لا يوجد تسجيل، لا يوجد إعداد، لا صيانة. *</p>
-	
-	<br>
-	<br>
-	<h3>لماذا لا تستخدم هذه الخدمة:</h3>
-	<p>الخدمة لا توفر الأسعار بشكل لحظي؛ الأسعار متأخرة حوالي 15 دقيقة أثناء ساعات التداول، وخارج ساعات التداول تُعرض آخر أسعار الإغلاق.</p>
-	
-	<br>
-	<br>
-	<h3>الأسئلة الشائعة</h3>
-	<p>السعر يتم تفسيره على أنه نص: جرّب استخدام الدالة NUMBERVALUE في Excel أو الدالة VALUE في Google Sheets.</p>
-</main>
-<footer>
-	<p>*ملاحظة: هذه الخدمة قد تتغير في المستقبل لتصبح بمقابل وقد تفرض حدوداً على الاستخدام.</p>
-	<p><strong>إخلاء مسؤولية:</strong> الأسعار المعروضة للاستئناس والمعلومات العامة فقط، وهي ليست أسعاراً لحظية وليست نصيحة أو توصية استثمارية. لا يجب الاعتماد عليها في اتخاذ قرارات بيع أو شراء الأسهم.</p>
-	<p><strong>شروط الخدمة:</strong> تُقدَّم الخدمة كما هي وبأقصى جهد ممكن دون أي ضمان لدقة البيانات أو اكتمالها أو توفر الخدمة أو استمرارها. تعتمد الخدمة على مصادر بيانات عامة من أطراف ثالثة قد تتأخر أو تتوقف أو تتغير في أي وقت دون إشعار.</p>
-	<p>لا يوجد أي مسؤولية مترتبة على مقدّم الخدمة عن أي خسارة ناتجة عن استخدامها.</p>
-	<h4>إتصل بنا</h4>
-	<a href=https://www.linkedin.com/in/ramy-mohamed-feteha/ target="_blank">Linkedin</a>
-	 | 
-	<a href=https://github.com/rgf2004/egx-stock-api target="_blank">GitHub</a>
-</footer>
-</body>
-</html>
+    <p>الحقل <code>updated</code> هو وقت جلب البيانات بواسطة الخدمة (UTC)، والحقل <code>delayed_minutes</code> هو مدة التأخير. إذا لم يتوفر سعر لحظي يُعرض آخر إغلاق فقط وتكون باقي الحقول فارغة (null).</p>
+    <h3>قيمة واحدة كنص (لجوجل شيت وإكسيل)</h3>
+    <p>أضف اسم الحقل بعد رمز السهم لتحصل على قيمته فقط كنص:</p>
+    <p class="inline-code" dir="ltr"><code>=IMPORTDATA("https://stocks.one23.fyi/EGX/ABUK/change_pct")</code></p>
+    <p class="inline-code" dir="ltr"><code>=WEBSERVICE("https://stocks.one23.fyi/EGX/ABUK/volume")</code></p>
+    <p>الحقول المتاحة: <code>price</code> <code>change</code> <code>change_pct</code> <code>open</code> <code>high</code> <code>low</code> <code>volume</code> <code>name</code> <code>currency</code> <code>delayed_minutes</code> <code>updated</code></p>
+</section>
 
+<div class="grid-2">
+    <section class="card">
+        <h2>لماذا تستخدم هذه الخدمة</h2>
+        <ul>
+            <li>API بسيطة وسهلة الاستخدام.</li>
+            <li>لا تحتاج إلى تحليل البيانات فالAPI تعيد نصًا فقط (سعر السهم).</li>
+            <li>لا توجد حدود استخدام.*</li>
+            <li>لا يوجد تسجيل، لا يوجد إعداد، لا صيانة.*</li>
+        </ul>
+    </section>
+    <section class="card">
+        <h2>لماذا لا تستخدم هذه الخدمة</h2>
+        <p>الخدمة لا توفر الأسعار بشكل لحظي؛ الأسعار متأخرة حوالي 15 دقيقة أثناء ساعات التداول، وخارج ساعات التداول تُعرض آخر أسعار الإغلاق.</p>
+    </section>
+</div>
+
+<section class="card">
+    <h2>الأسئلة الشائعة</h2>
+    <p>السعر يتم تفسيره على أنه نص: جرّب استخدام الدالة NUMBERVALUE في Excel أو الدالة VALUE في Google Sheets.</p>
+</section>
+{% endblock %}
+
+{% block footer %}
+    <p>*ملاحظة: هذه الخدمة قد تتغير في المستقبل لتصبح بمقابل وقد تفرض حدوداً على الاستخدام.</p>
+    <p><strong>إخلاء مسؤولية:</strong> الأسعار المعروضة للاستئناس والمعلومات العامة فقط، وهي ليست أسعاراً لحظية وليست نصيحة أو توصية استثمارية. لا يجب الاعتماد عليها في اتخاذ قرارات بيع أو شراء الأسهم.</p>
+    <p><strong>شروط الخدمة:</strong> تُقدَّم الخدمة كما هي وبأقصى جهد ممكن دون أي ضمان لدقة البيانات أو اكتمالها أو توفر الخدمة أو استمرارها. تعتمد الخدمة على مصادر بيانات عامة من أطراف ثالثة قد تتأخر أو تتوقف أو تتغير في أي وقت دون إشعار.</p>
+    <p>لا يوجد أي مسؤولية مترتبة على مقدّم الخدمة عن أي خسارة ناتجة عن استخدامها.</p>
+    <h3>تواصل معنا</h3>
+    <div class="footer-links">
+        <a href="https://www.linkedin.com/in/ramy-mohamed-feteha/" target="_blank" rel="noopener">LinkedIn</a>
+        <a href="https://github.com/rgf2004/egx-stock-api" target="_blank" rel="noopener">GitHub</a>
+    </div>
+{% endblock %}

@@ -2,11 +2,22 @@
 {% block title %}تم إنشاء المفتاح{% endblock %}
 {% block heading %}تم إنشاء مفتاحك{% endblock %}
 {% block content %}
-<p><strong>انسخ المفتاح الآن. لن يُعرض مرة أخرى</strong>، ولا يمكن استرجاعه إذا فقدته (يمكنك إلغاؤه من حسابك وإنشاء مفتاح جديد).</p>
-<p dir="ltr"><code id="key">{{ key }}</code></p>
-<h3>طريقة الاستخدام</h3>
-<p dir="ltr"><code>=IMPORTDATA("https://stocks.one23.fyi/EGX/ABUK?key={{ key }}")</code></p>
-<p dir="ltr"><code>curl -H "X-API-Key: {{ key }}" https://stocks.one23.fyi/EGX/ABUK.json</code></p>
-<p>المفتاح اختياري حالياً. لا تشاركه مع أحد.</p>
-<p><a href="{{ url_for('signup.account') }}">إدارة مفاتيحك</a></p>
+<div class="card">
+    <div class="alert alert-warning" role="alert"><strong>انسخ المفتاح الآن، فلن يُعرض مرة أخرى.</strong> لا يمكن استرجاعه إذا فقدته (يمكنك إلغاؤه من حسابك وإنشاء مفتاح جديد).</div>
+    <div class="key-box">
+        <code id="api-key">{{ key }}</code>
+        <button type="button" class="btn-secondary btn-sm" data-copy-target="api-key">نسخ</button>
+    </div>
+    <h2>طريقة الاستخدام</h2>
+    <div class="snippet">
+        <pre><code id="snippet-sheets">=IMPORTDATA("https://stocks.one23.fyi/EGX/ABUK?key={{ key }}")</code></pre>
+        <button type="button" class="btn-secondary btn-sm copy-btn" data-copy-target="snippet-sheets">نسخ</button>
+    </div>
+    <div class="snippet">
+        <pre><code id="snippet-curl">curl -H "X-API-Key: {{ key }}" https://stocks.one23.fyi/EGX/ABUK.json</code></pre>
+        <button type="button" class="btn-secondary btn-sm copy-btn" data-copy-target="snippet-curl">نسخ</button>
+    </div>
+    <p class="form-note">المفتاح اختياري حالياً. لا تشاركه مع أحد.</p>
+    <p><a class="btn" href="{{ url_for('signup.account') }}">الذهاب إلى حسابي</a></p>
+</div>
 {% endblock %}

@@ -1,35 +1,42 @@
 {% extends "layout.html" %}
 {% block title %}حسابي{% endblock %}
-{% block heading %}مفاتيحك{% endblock %}
+{% block heading %}حسابي{% endblock %}
 {% block content %}
-<p dir="ltr"><small>{{ email }}</small></p>
-{% for message in get_flashed_messages() %}<p class="notice">{{ message }}</p>{% endfor %}
-{% if error %}<p class="error">{{ error }}</p>{% endif %}
-<div class="table-wrap">
-<table class="keys-table">
-    <thead><tr><th>المفتاح</th><th>تاريخ الإنشاء</th><th>الحالة</th><th></th></tr></thead>
-    <tbody>
-    {% for k in keys %}
-    <tr>
-        <td><code dir="ltr">{{ k.prefix }}…</code></td>
-        <td dir="ltr">{{ k.created_at.strftime('%Y-%m-%d') }}</td>
-        <td>{% if k.revoked_at %}ملغى{% else %}نشط{% endif %}</td>
-        <td>
-            {% if not k.revoked_at %}
-            <form method="post" action="{{ url_for('signup.revoke', key_id=k.id) }}" class="inline-form">
-                <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-                <button type="submit" class="small-button">إلغاء</button>
-            </form>
-            {% endif %}
-        </td>
-    </tr>
-    {% endfor %}
-    </tbody>
-</table>
+{% for message in get_flashed_messages() %}<div class="alert alert-success" role="status">{{ message }}</div>{% endfor %}
+{% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+<div class="card">
+    <div class="account-head">
+        <div>
+            <h2>مفاتيح API</h2>
+            <span class="account-email">{{ email }}</span>
+        </div>
+        <form method="post" action="{{ url_for('signup.create_key') }}" class="inline-form">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+            <button type="submit">إنشاء مفتاح جديد</button>
+        </form>
+    </div>
+    <div class="table-wrap">
+    <table>
+        <thead><tr><th>المفتاح</th><th>تاريخ الإنشاء</th><th>الحالة</th><th></th></tr></thead>
+        <tbody>
+        {% for k in keys %}
+        <tr>
+            <td><code>{{ k.prefix }}…</code></td>
+            <td dir="ltr">{{ k.created_at.strftime('%Y-%m-%d') }}</td>
+            <td>{% if k.revoked_at %}<span class="status-revoked">ملغى</span>{% else %}<span class="status-active">نشط</span>{% endif %}</td>
+            <td>
+                {% if not k.revoked_at %}
+                <form method="post" action="{{ url_for('signup.revoke', key_id=k.id) }}" class="inline-form">
+                    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn-danger btn-sm">إلغاء</button>
+                </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    <p class="form-note">إذا ضاع أحد مفاتيحك فألغِه من هنا وأنشئ مفتاحاً جديداً. يمكنك الاحتفاظ بما يصل إلى 5 مفاتيح نشطة.</p>
 </div>
-<form method="post" action="{{ url_for('signup.create_key') }}" class="inline-form">
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <button type="submit">إنشاء مفتاح جديد</button>
-</form>
-<p>إذا ضاع أحد مفاتيحك فألغِه من هنا وأنشئ مفتاحاً جديداً. يمكنك الاحتفاظ حتى 5 مفاتيح نشطة.</p>
 {% endblock %}

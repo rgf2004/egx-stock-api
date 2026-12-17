@@ -1,21 +1,23 @@
 {% extends "layout.html" %}
 {% block title %}إنشاء حساب{% endblock %}
 {% block heading %}إنشاء حساب{% endblock %}
+{% block lede %}<p class="lede">أنشئ حساباً مجانياً للحصول على مفتاح API. المفتاح اختياري حالياً، والخدمة تعمل بدونه كالمعتاد، لكنه يتيح لنا قياس الاستخدام ومنحك حدود استخدام أعلى عند تفعيلها.</p>{% endblock %}
 {% block content %}
-<p>أنشئ حساباً مجانياً للحصول على مفتاح API. المفتاح اختياري حالياً، والخدمة تعمل بدون مفتاح كالمعتاد. المفتاح يتيح لنا قياس الاستخدام ومنحك حدود استخدام أعلى عند تفعيلها.</p>
-{% if error %}<p class="error">{{ error }}</p>{% endif %}
-{% if enabled %}
-<form method="post" action="{{ url_for('signup.signup') }}" class="card-form">
-    <label for="email">البريد الإلكتروني</label>
-    <input id="email" name="email" type="email" required maxlength="254" autocomplete="email" dir="ltr" value="{{ email or '' }}">
-    <label for="password">كلمة المرور (8 أحرف على الأقل)</label>
-    <input id="password" name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" dir="ltr">
-    <label for="confirm">تأكيد كلمة المرور</label>
-    <input id="confirm" name="confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password" dir="ltr">
-    <div class="hp" aria-hidden="true"><input name="website" type="text" tabindex="-1" autocomplete="off"></div>
-    <button type="submit">إنشاء الحساب</button>
-</form>
-<p><small>لا يمكن استرجاع كلمة المرور حالياً، فاحتفظ بها في مكان آمن.</small></p>
-{% endif %}
-<p>لديك حساب؟ <a href="{{ url_for('signup.signin') }}">سجّل الدخول</a></p>
+<div class="card auth-card">
+    {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+    {% if enabled %}
+    <form method="post" action="{{ url_for('signup.signup') }}">
+        <label for="email">البريد الإلكتروني</label>
+        <input id="email" name="email" type="email" required maxlength="254" autocomplete="email" dir="ltr" value="{{ email or '' }}">
+        <label for="password">كلمة المرور <small>(8 أحرف على الأقل)</small></label>
+        <input id="password" name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" dir="ltr">
+        <label for="confirm">تأكيد كلمة المرور</label>
+        <input id="confirm" name="confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password" dir="ltr">
+        <div class="hp" aria-hidden="true"><input name="website" type="text" tabindex="-1" autocomplete="off"></div>
+        <button type="submit">إنشاء الحساب</button>
+    </form>
+    <p class="form-note">لا يمكن استرجاع كلمة المرور حالياً، فاحتفظ بها في مكان آمن.</p>
+    {% endif %}
+    <p class="switch-note">لديك حساب؟ <a href="{{ url_for('signup.signin') }}">سجّل الدخول</a></p>
+</div>
 {% endblock %}

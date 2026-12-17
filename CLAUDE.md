@@ -73,6 +73,6 @@ This method uses `docker-compose` to build the image and run the container.
 *   **Data sources:** Keep every call to a third-party data provider inside `app/sources.py`; `app.py` imports from it.
 *   **Caching:** All data-fetching operations are cached for 60 seconds to improve performance and reduce load on upstream services. Any new data-fetching logic should be added within the cached `get_price_for_ticker` function.
 *   **CI/CD:** The `.github/workflows/deploy_docker.yml` workflow is configured to automatically build and push a Docker image to Docker Hub whenever a new Git tag matching the pattern `v*.*.*` is created. This process requires `DOCKER_USERNAME` and `DOCKER_PASSWORD` to be set as secrets in the GitHub repository.
-*   **Styles:** shared CSS lives in `app/static/style.css`; new pages extend `templates/layout.html`.
+*   **Styles and templates:** one hand-written RTL stylesheet, `app/static/style.css` (no external fonts or libraries). Every page extends `templates/layout.html` (top bar from `_nav.html`, `page_header`/`content`/`footer` blocks, `head` block for SEO tags). Use the existing `.card`, `.btn`, `.alert`, `.snippet` classes; copy buttons use `data-copy-target` handled by `static/app.js`. Check pages at 360-390px wide too.
 *   **Testing:** `pip install -r requirements.txt pytest && pytest` (tests in `tests/test_app.py`). Add tests for new behavior.
 *   **Git workflow:** work on a feature branch and open a PR to `main`; do not commit directly to `main`.

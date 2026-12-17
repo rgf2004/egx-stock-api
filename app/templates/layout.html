@@ -3,17 +3,34 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+{% block head %}
     <meta name="robots" content="noindex">
     <title>{% block title %}{% endblock %} | أسعار الأسهم بالبورصة المصرية</title>
+{% endblock %}
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%230b66c3' d='M14 13h3v7h-3zM10 6h3v14h-3zM6 10h3v10H6zM18 3h3v17h-3z'/%3E%3C/svg%3E">
 </head>
 <body>
-<header>
-    {% include "_nav.html" %}
-    <h1>{% block heading %}{% endblock %}</h1>
-</header>
-<main>
-{% block content %}{% endblock %}
-</main>
+{% include "_nav.html" %}
+<div class="container">
+    {% block page_header %}
+    <header class="page-header">
+        <h1>{% block heading %}{% endblock %}</h1>
+        {% block lede %}{% endblock %}
+    </header>
+    {% endblock %}
+    <main>
+    {% block content %}{% endblock %}
+    </main>
+</div>
+<footer class="site-footer">
+    <div class="container">
+    {% block footer %}
+        <p>الأسعار للاستئناس فقط ومتأخرة حوالي 15 دقيقة، وليست نصيحة استثمارية.</p>
+        <div class="footer-links"><a href="{{ url_for('home') }}">الصفحة الرئيسية</a></div>
+    {% endblock %}
+    </div>
+</footer>
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
 </body>
 </html>
