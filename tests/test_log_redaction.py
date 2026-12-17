@@ -30,13 +30,36 @@ APP_DIR = Path(__file__).resolve().parent.parent / "app"
 def test_keys_are_removed(text):
     out = redact(text)
     assert KEY not in out
-    assert "Q9mXk2LpA7" not in out
+    assert "k2LpA7vR4sT8uW1y" not in out  # the middle is never logged
     assert "%65gx_not-even" not in out
+
+
+def test_keys_show_only_first_and_last_four_characters():
+    assert redact(f"GET /?key={KEY} HTTP/1.1") == "GET /?key=egx_Q9mX...fG0h HTTP/1.1"
+    assert redact(f"token {KEY}") == "token egx_Q9mX...fG0h"
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("GET /?key=egx_invalid HTTP/1.1", "GET /?key=egx_<redacted> HTTP/1.1"),   # too short to show parts
+    ("GET /?key=hunter2 HTTP/1.1", "GET /?key=<redacted> HTTP/1.1"),           # not shaped like a key
+    ("GET /?key= HTTP/1.1", "GET /?key=<redacted> HTTP/1.1"),
+])
+def test_short_or_unknown_values_are_fully_masked(text, expected):
+    assert redact(text) == expected
+
+
+@pytest.mark.parametrize("text", [
+    f"GET /?key={KEY} HTTP/1.1", "GET /?key=egx_invalid HTTP/1.1", "GET /?key=hunter2 HTTP/1.1",
+    f"a {KEY} b", "GET /?key= HTTP/1.1",
+])
+def test_redaction_is_idempotent(text):
+    once = redact(text)
+    assert redact(once) == once == redact(redact(once))
 
 
 def test_other_parameters_are_kept():
     out = redact(f'GET /EGX/ABUK?x=1&key={KEY}&y=2 HTTP/1.1')
-    assert out == f'GET /EGX/ABUK?x=1&key={log_redaction.REDACTED}&y=2 HTTP/1.1'
+    assert out == 'GET /EGX/ABUK?x=1&key=egx_Q9mX...fG0h&y=2 HTTP/1.1'
 
 
 @pytest.mark.parametrize("text", [
@@ -76,8 +99,8 @@ def test_filter_redacts_message_args_and_exceptions():
     finally:
         logger.removeHandler(handler)
     text = "\n".join(stream)
-    assert KEY not in text and "Q9mXk2LpA7" not in text
-    assert "200" in text and "failed" in text
+    assert KEY not in text and "k2LpA7vR4sT8uW1y" not in text
+    assert "egx_Q9mX...fG0h" in text and "200" in text and "failed" in text
 
 
 def _free_port():
@@ -112,8 +135,8 @@ def test_gunicorn_access_log_never_contains_the_key():
     finally:
         proc.terminate()
         output = proc.communicate(timeout=15)[0]
-    assert "x=1&key=<redacted>" in output  # the request was logged, key masked
-    assert KEY not in output and "Q9mXk2LpA7" not in output
+    assert "x=1&key=egx_Q9mX...fG0h" in output  # the request was logged, key masked
+    assert KEY not in output and "k2LpA7vR4sT8uW1y" not in output
 
 
 def test_dockerfile_uses_the_redacting_logger():
