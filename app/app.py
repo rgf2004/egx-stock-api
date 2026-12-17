@@ -1,10 +1,16 @@
+import os
 import re
+import secrets
+from datetime import timedelta
+from pathlib import Path
 from threading import Lock
 
 from datetime import date, datetime, timezone
 
-from flask import Flask, Response, jsonify, render_template
+from flask import Flask, Response, jsonify, render_template, url_for
 from cachetools import cached, TTLCache
+
+from signup import bp as signup_bp
 
 from sources import (  # noqa: F401  (re-exported so tests can patch them here)
     fetch_tradingview_quote,
@@ -13,6 +19,31 @@ from sources import (  # noqa: F401  (re-exported so tests can patch them here)
 )
 
 app = Flask(__name__)
+# Sessions (sign-in). Set SECRET_KEY in production so sign-ins survive restarts;
+# without it a random key is generated at startup and everyone is signed out
+# whenever the app restarts. Set SESSION_COOKIE_SECURE=1 behind HTTPS.
+app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE") == "1",
+    PERMANENT_SESSION_LIFETIME=timedelta(days=30),
+)
+app.register_blueprint(signup_bp)
+
+
+@app.context_processor
+def static_helpers():
+    def static_v(filename):
+        """Static file URL with a version (file mtime), so browsers never keep a
+        stale stylesheet or script after a change or a deploy."""
+        try:
+            version = int((Path(app.static_folder) / filename).stat().st_mtime)
+        except OSError:
+            version = 0
+        return url_for("static", filename=filename, v=version)
+
+    return {"static_v": static_v}
 app.json.sort_keys = False  # keep QUOTE_FIELDS order in JSON output
 
 # Cache with a TTL of 60 seconds and a max size of 1024

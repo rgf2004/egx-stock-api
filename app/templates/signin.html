@@ -1,0 +1,19 @@
+{% extends "layout.html" %}
+{% block title %}تسجيل الدخول{% endblock %}
+{% block heading %}تسجيل الدخول{% endblock %}
+{% block content %}
+<div class="card auth-card">
+    {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+    {% if enabled %}
+    <form method="post" action="{{ url_for('signup.signin') }}">
+        <label for="email">البريد الإلكتروني</label>
+        <input id="email" name="email" type="email" required maxlength="254" autocomplete="email" dir="ltr" value="{{ email or '' }}">
+        <label for="password">كلمة المرور</label>
+        <input id="password" name="password" type="password" required maxlength="128" autocomplete="current-password" dir="ltr">
+        <button type="submit">دخول</button>
+    </form>
+    <p class="form-note">استرجاع كلمة المرور غير متاح حالياً.</p>
+    {% endif %}
+    <p class="switch-note">ليس لديك حساب؟ <a href="{{ url_for('signup.signup') }}">أنشئ حساباً</a></p>
+</div>
+{% endblock %}

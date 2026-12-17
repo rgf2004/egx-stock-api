@@ -24,7 +24,7 @@ A key architectural feature is the caching and lookup logic. For each request to
 4.  If that fails, it falls back to Yahoo with the `.CA` suffix (e.g., `ORWE.CA`), then to `yfinance.Search` to find the correct symbol on the Cairo exchange ('CAI').
 5.  All three endpoints share one cached quote per ticker (`get_quote_for_ticker`). The Yahoo fallback fills only `price`; other fields are null. The plain endpoint returns the price as a string rounded to 2 decimals, or 404 "No Data Found".
 
-Other routes: `/sitemap.xml` and two Google Search Console verification pages.
+Other routes: `/signup` (email + password + confirmation -> account and a first API key shown once), `/signin` (email + password), `/account` (list, create, revoke API keys), `/signout`. Passwords are hashed with PBKDF2 (`keys.PASSWORD_HASH_METHOD`); there is no password reset until email verification exists. Sessions are a signed cookie holding the user id; POSTs on `/account*` and `/signout` are CSRF-protected. Home-page links to these pages only appear when `DATABASE_URL` is set. Set `SECRET_KEY` (and `SESSION_COOKIE_SECURE=1` behind HTTPS) in production. API keys are optional for the price endpoints. Other routes: `/sitemap.xml` and two Google Search Console verification pages.
 
 ## Building and Running
 
@@ -69,8 +69,10 @@ This method uses `docker-compose` to build the image and run the container.
 ## Development Conventions
 
 *   **Ticker Resolution:** The logic for finding stock data is centralized in the `get_price_for_ticker` function. It tries TradingView first, then Yahoo with the `.CA` suffix, then a `yf.Search` fallback.
+*   **API keys:** `app/db.py` (SQLAlchemy models; PostgreSQL via `DATABASE_URL`, SQLite in tests), `app/keys.py` (key generation, hashing, signup limits), `app/signup.py` (routes, sessions, CSRF). Without `DATABASE_URL` (or if the DB is down) only `/signup` is unavailable; the price endpoints must never depend on the database. Never store raw keys; never commit credentials.
 *   **Data sources:** Keep every call to a third-party data provider inside `app/sources.py`; `app.py` imports from it.
 *   **Caching:** All data-fetching operations are cached for 60 seconds to improve performance and reduce load on upstream services. Any new data-fetching logic should be added within the cached `get_price_for_ticker` function.
 *   **CI/CD:** The `.github/workflows/deploy_docker.yml` workflow is configured to automatically build and push a Docker image to Docker Hub whenever a new Git tag matching the pattern `v*.*.*` is created. This process requires `DOCKER_USERNAME` and `DOCKER_PASSWORD` to be set as secrets in the GitHub repository.
-*   **Testing:** `pip install pytest && pytest` (tests in `tests/test_app.py`). Add tests for new behavior.
+*   **Styles and templates:** one hand-written RTL stylesheet, `app/static/style.css` (no external fonts or libraries). Every page extends `templates/layout.html` (top bar from `_nav.html`, `page_header`/`content`/`footer` blocks, `head` block for SEO tags). Use the existing `.card`, `.btn`, `.alert`, `.snippet` classes; copy buttons use `data-copy-target` handled by `static/app.js`. Check pages at 360-390px wide too.
+*   **Testing:** `pip install -r requirements.txt pytest && pytest` (tests in `tests/test_app.py`). Add tests for new behavior.
 *   **Git workflow:** work on a feature branch and open a PR to `main`; do not commit directly to `main`.

@@ -1,0 +1,22 @@
+<div class="topbar">
+    <div class="container topbar-inner">
+        <a class="brand" href="{{ url_for('home') }}">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 13h3v7h-3zM10 6h3v14h-3zM6 10h3v10H6zM18 3h3v17h-3z"/></svg>
+            <span>أسعار الأسهم المصرية</span>
+        </a>
+        {% if signup_enabled %}
+        <nav class="nav">
+            {% if signed_in %}
+            <a href="{{ url_for('signup.account') }}">حسابي</a>
+            <form method="post" action="{{ url_for('signup.signout') }}" class="inline-form">
+                <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+                <button type="submit" class="link-button">تسجيل الخروج</button>
+            </form>
+            {% else %}
+            <a href="{{ url_for('signup.signin') }}">تسجيل الدخول</a>
+            <a href="{{ url_for('signup.signup') }}" class="btn btn-sm">إنشاء حساب</a>
+            {% endif %}
+        </nav>
+        {% endif %}
+    </div>
+</div>

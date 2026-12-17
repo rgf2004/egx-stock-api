@@ -4,3 +4,5 @@ requests
 pandas
 cachetools
 gunicorn
+sqlalchemy>=2.0
+psycopg[binary]>=3.1
