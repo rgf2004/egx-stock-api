@@ -92,6 +92,11 @@ def reset_db():
         _engine = _sessionmaker = None
 
 
+def _configured():
+    """True when a database is configured (cheap; does not connect)."""
+    return _sessionmaker is not None or bool(os.environ.get("DATABASE_URL"))
+
+
 def ensure_ready():
     """True if the database is usable; tries to connect if not yet connected."""
     if _sessionmaker is not None:

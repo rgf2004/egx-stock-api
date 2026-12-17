@@ -119,7 +119,10 @@ def test_home_page_still_uses_shared_stylesheet(client):
     assert client.get("/static/style.css").status_code == 200
 
 
-# ---- key management -------------------------------------------------------
+# ---- sign in / account --------------------------------------------------
+
+import re  # noqa: E402
+
 
 def extract_key(response):
     html = response.get_data(as_text=True)
@@ -130,91 +133,162 @@ def post(client, path, ip="1.2.3.4", **data):
     return client.post(path, data=data, headers={"CF-Connecting-IP": ip})
 
 
+def csrf(client):
+    html = client.get("/account").get_data(as_text=True)
+    return re.search(r'name="csrf" value="([^"]+)"', html).group(1)
+
+
+def key_row(raw):
+    return next(k for k in all_keys() if k.key_hash == keys.hash_key(raw))
+
+
 @pytest.fixture
 def key1(client):
     return extract_key(signup(client))
 
 
-def test_manage_login_page(client):
-    r = client.get("/keys")
+@pytest.fixture
+def anon(client):
+    """A fresh browser (no cookies) for the same app and database."""
+    return appmod.app.test_client()
+
+
+def test_signin_page_loads(anon, client):
+    r = anon.get("/signin")
     assert r.status_code == 200 and 'name="key"' in r.get_data(as_text=True)
 
 
-def test_manage_lists_own_keys_and_marks_current(client, key1):
-    r = post(client, "/keys", key=key1)
-    html = r.get_data(as_text=True)
-    assert r.status_code == 200 and key1[:8] in html and "المستخدم الآن" in html
-    assert key1 not in html.replace('value="' + key1 + '"', "")  # raw key only in hidden fields
-    assert r.headers["Cache-Control"] == "no-store"
+def test_signup_signs_the_user_in(client, key1):
+    r = client.get("/account")
+    assert r.status_code == 200 and key1[:8] in r.get_data(as_text=True)
+
+
+def test_account_requires_signin(anon, client):
+    r = anon.get("/account")
+    assert r.status_code == 302 and "/signin" in r.headers["Location"]
+
+
+def test_signin_with_key_then_account(anon, key1):
+    r = post(anon, "/signin", key=key1)
+    assert r.status_code == 302 and r.headers["Location"].endswith("/account")
+    page = anon.get("/account")
+    assert page.status_code == 200
+    html = page.get_data(as_text=True)
+    assert key1[:8] in html and "المستخدم الآن" in html
+    assert key1 not in html  # raw key never rendered back
+    assert page.headers["Cache-Control"] == "no-store"
 
 
 @pytest.mark.parametrize("bad", ["", "egx_nope", "x" * 40])
-def test_manage_rejects_bad_key(client, key1, bad):
-    assert post(client, "/keys", key=bad).status_code == 401
+def test_signin_rejects_bad_key(anon, key1, bad):
+    assert post(anon, "/signin", key=bad).status_code == 401
+    assert anon.get("/account").status_code == 302
+
+
+def test_signout(client, key1):
+    assert post(client, "/signout", csrf=csrf(client)).status_code == 302
+    assert client.get("/account").status_code == 302
+
+
+def test_post_actions_need_csrf(client, key1):
+    assert post(client, "/signout").status_code == 400
+    assert post(client, "/account/keys").status_code == 400
+    assert post(client, "/account/keys", csrf="wrong").status_code == 400
+    row = key_row(key1)
+    assert post(client, f"/account/keys/{row.id}/revoke", csrf="wrong").status_code == 400
+    assert len(all_keys()) == 1 and all_keys()[0].revoked_at is None
 
 
 def test_create_additional_keys_up_to_cap(client, key1):
     created = [key1]
     for _ in range(keys.MAX_ACTIVE_KEYS_PER_EMAIL - 1):
-        r = post(client, "/keys/create", key=key1)
+        r = post(client, "/account/keys", csrf=csrf(client))
         assert r.status_code == 200
+        assert r.headers["Cache-Control"] == "no-store"
         created.append(extract_key(r))
     assert len(set(created)) == keys.MAX_ACTIVE_KEYS_PER_EMAIL
-    r = post(client, "/keys/create", key=key1)
-    assert r.status_code == 400
+    assert post(client, "/account/keys", csrf=csrf(client)).status_code == 400
     assert len(all_keys()) == keys.MAX_ACTIVE_KEYS_PER_EMAIL
-    # every new key can open the management screen
-    assert all(post(client, "/keys", key=k).status_code == 200 for k in created)
+    for k in created:  # each new key can sign in
+        assert post(appmod.app.test_client(), "/signin", key=k).status_code == 302
 
 
-def test_lost_key_can_be_revoked_with_another_key(client, key1):
-    key2 = extract_key(post(client, "/keys/create", key=key1))
-    lost = next(k for k in all_keys() if k.key_hash == keys.hash_key(key1))
-    r = post(client, "/keys/revoke", key=key2, key_id=lost.id)
-    assert r.status_code == 200 and "تم إلغاء المفتاح" in r.get_data(as_text=True)
-    assert post(client, "/keys", key=key1).status_code == 401  # revoked key is dead
-    assert post(client, "/keys", key=key2).status_code == 200
+def test_lost_key_can_be_revoked_after_signing_in_with_another(anon, client, key1):
+    key2 = extract_key(post(client, "/account/keys", csrf=csrf(client)))
+    lost = key_row(key1)
+    post(anon, "/signin", key=key2)
+    r = post(anon, f"/account/keys/{lost.id}/revoke", csrf=csrf(anon))
+    assert r.status_code == 302
+    assert "ملغى" in anon.get("/account").get_data(as_text=True)
+    assert post(appmod.app.test_client(), "/signin", key=key1).status_code == 401  # dead
+    assert post(appmod.app.test_client(), "/signin", key=key2).status_code == 302
+
+
+def test_revoked_key_session_is_ended(anon, client, key1):
+    # `client` is signed in with key1; revoke key1 from another browser
+    key2 = extract_key(post(client, "/account/keys", csrf=csrf(client)))
+    post(anon, "/signin", key=key2)
+    post(anon, f"/account/keys/{key_row(key1).id}/revoke", csrf=csrf(anon))
+    assert client.get("/account").status_code == 302  # old session no longer valid
+
+
+def test_revoking_own_key_signs_out(client, key1):
+    post(client, "/account/keys", csrf=csrf(client))
+    r = post(client, f"/account/keys/{key_row(key1).id}/revoke", csrf=csrf(client))
+    assert r.status_code == 302 and "/signin" in r.headers["Location"]
+    assert client.get("/account").status_code == 302
 
 
 def test_revoking_frees_a_slot(client, key1):
     for _ in range(keys.MAX_ACTIVE_KEYS_PER_EMAIL - 1):
-        post(client, "/keys/create", key=key1)
-    assert post(client, "/keys/create", key=key1).status_code == 400
-    victim = [k for k in all_keys() if k.key_hash != keys.hash_key(key1)][0]
-    assert post(client, "/keys/revoke", key=key1, key_id=victim.id).status_code == 200
-    assert post(client, "/keys/create", key=key1).status_code == 200
+        post(client, "/account/keys", csrf=csrf(client))
+    assert post(client, "/account/keys", csrf=csrf(client)).status_code == 400
+    victim = next(k for k in all_keys() if k.key_hash != keys.hash_key(key1))
+    assert post(client, f"/account/keys/{victim.id}/revoke", csrf=csrf(client)).status_code == 302
+    assert post(client, "/account/keys", csrf=csrf(client)).status_code == 200
 
 
 def test_last_active_key_cannot_be_revoked(client, key1):
-    only = all_keys()[0]
-    r = post(client, "/keys/revoke", key=key1, key_id=only.id)
+    r = post(client, f"/account/keys/{key_row(key1).id}/revoke", csrf=csrf(client))
     assert r.status_code == 400
-    assert post(client, "/keys", key=key1).status_code == 200
+    assert client.get("/account").status_code == 200
 
 
-def test_cannot_revoke_or_see_another_users_keys(client, key1):
-    other = extract_key(signup(client, "other@example.com", ip="5.5.5.5"))
-    others_row = next(k for k in all_keys() if k.key_hash == keys.hash_key(other))
-    r = post(client, "/keys/revoke", key=key1, key_id=others_row.id)
+def test_cannot_revoke_another_users_key(client, key1):
+    other_client = appmod.app.test_client()
+    other = extract_key(signup(other_client, "other@example.com", ip="5.5.5.5"))
+    r = post(client, f"/account/keys/{key_row(other).id}/revoke", csrf=csrf(client))
     assert r.status_code == 404
-    assert post(client, "/keys", key=other).status_code == 200  # still active
-    assert other[:8] not in post(client, "/keys", key=key1).get_data(as_text=True)
+    assert key_row(other).revoked_at is None
+    assert other[:8] not in client.get("/account").get_data(as_text=True)
 
 
-def test_revoke_bad_id_is_handled(client, key1):
-    assert post(client, "/keys/revoke", key=key1, key_id="abc").status_code == 404
-    assert post(client, "/keys/revoke", key=key1, key_id="99999").status_code == 404
-
-
-def test_wrong_key_attempts_are_rate_limited(client):
+def test_wrong_key_attempts_are_rate_limited(anon, client):
     for _ in range(20):
-        assert post(client, "/keys", key="egx_wrong").status_code == 401
-    assert post(client, "/keys", key="egx_wrong").status_code == 429
+        assert post(anon, "/signin", key="egx_wrong").status_code == 401
+    assert post(anon, "/signin", key="egx_wrong").status_code == 429
 
 
-def test_management_disabled_without_database(monkeypatch):
+def test_signin_and_account_disabled_without_database(monkeypatch):
     db.reset_db()
     monkeypatch.delenv("DATABASE_URL", raising=False)
     c = appmod.app.test_client()
-    assert c.get("/keys").status_code == 200
-    assert post(c, "/keys", key="egx_x").status_code == 503
+    assert c.get("/signin").status_code == 200
+    assert 'name="key"' not in c.get("/signin").get_data(as_text=True)
+    assert post(c, "/signin", key="egx_x").status_code == 503
+    assert c.get("/account").status_code in (302, 503)
+
+
+def test_home_links_only_when_database_configured(client, monkeypatch):
+    html = client.get("/").get_data(as_text=True)
+    assert 'href="/signin"' in html and 'href="/signup"' in html
+    db.reset_db()
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    html = appmod.app.test_client().get("/").get_data(as_text=True)
+    assert 'href="/signin"' not in html and 'href="/signup"' not in html
+
+
+def test_home_shows_account_links_when_signed_in(client, key1):
+    html = client.get("/").get_data(as_text=True)
+    assert 'href="/account"' in html and "تسجيل الخروج" in html
+    assert 'href="/signin"' not in html

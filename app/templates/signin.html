@@ -1,0 +1,15 @@
+{% extends "layout.html" %}
+{% block title %}تسجيل الدخول{% endblock %}
+{% block heading %}تسجيل الدخول{% endblock %}
+{% block content %}
+<p>سجّل الدخول بأحد مفاتيحك النشطة لإدارة مفاتيحك: عرضها وإلغاء المفتاح الضائع وإنشاء مفتاح جديد.</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% if enabled %}
+<form method="post" action="{{ url_for('signup.signin') }}" class="card-form">
+    <label for="key">مفتاح API</label>
+    <input id="key" name="key" type="password" required maxlength="100" autocomplete="off" dir="ltr">
+    <button type="submit">دخول</button>
+</form>
+{% endif %}
+<p>ليس لديك حساب؟ <a href="{{ url_for('signup.signup') }}">أنشئ حساباً</a>. إذا فقدت كل مفاتيحك فلا يمكن استرجاعها حالياً.</p>
+{% endblock %}

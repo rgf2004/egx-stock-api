@@ -81,12 +81,14 @@ def _active_keys(session, user_id):
 
 def _new_key(session, user_id):
     key = generate_key()
-    session.add(ApiKey(user_id=user_id, key_hash=hash_key(key), prefix=key[:8]))
-    return key
+    row = ApiKey(user_id=user_id, key_hash=hash_key(key), prefix=key[:8])
+    session.add(row)
+    session.flush()
+    return key, row
 
 
 def create_key_for_email(session, raw_email, client_ip):
-    """First signup for an email: create the user and the first key.
+    """First signup for an email: create the user and the first key. Returns (raw_key, row).
 
     An email that already exists is refused: without email verification we
     cannot tell the owner from someone else, so extra keys are created from
@@ -144,3 +146,12 @@ def revoke_key(session, auth_key, key_id):
         raise SignupError("last_key")
     target.revoked_at = utcnow()
     return target
+
+
+def active_key_by_id(session, key_id):
+    """The signed-in key (from the session), or None if missing or revoked."""
+    if not key_id:
+        return None
+    return session.scalar(
+        select(ApiKey).where(ApiKey.id == key_id, ApiKey.revoked_at.is_(None))
+    )

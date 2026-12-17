@@ -487,3 +487,84 @@ blockquote footer {
 * {
     text-align: center;
 }
+
+/* Account pages */
+.site-nav {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+    justify-content: center;
+    margin-bottom: 1.5rem;
+}
+
+.site-nav a {
+    font-weight: bold;
+}
+
+.card-form {
+    margin: 1rem auto;
+    max-width: 420px;
+    width: 100%;
+}
+
+.card-form input {
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.inline-form {
+    border: 0;
+    box-shadow: none;
+    display: inline;
+    margin: 0;
+    max-width: none;
+    min-width: 0;
+    padding: 0;
+}
+
+.link-button {
+    background: none;
+    border: 0;
+    color: var(--color);
+    font-size: inherit;
+    margin: 0;
+    padding: 0;
+}
+
+.small-button {
+    margin: 0;
+    padding: 0.3rem 1rem;
+}
+
+.table-wrap {
+    margin: 1.5rem auto;
+    overflow-x: auto;
+}
+
+.keys-table th,
+.keys-table td {
+    text-align: right;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.hp {
+    left: -9999px;
+    position: absolute;
+}
+
+.error {
+    color: #b00020;
+    font-weight: bold;
+}
+
+.notice {
+    color: #146c2e;
+    font-weight: bold;
+}
+
+.site-nav .link-button:hover {
+    cursor: pointer;
+    text-decoration: underline;
+}

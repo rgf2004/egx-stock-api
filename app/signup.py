@@ -1,17 +1,28 @@
-"""Signup pages: email -> API key (shown once). Email verification comes later."""
-from flask import Blueprint, make_response, render_template, request
+"""Sign up / sign in / account pages for API keys.
+
+There are no passwords and emails are not verified yet, so "signing in" means
+proving possession of an active API key. The session cookie only stores the id
+of that key and is re-checked on every request.
+"""
+import hmac
+import secrets
+
+from flask import (
+    Blueprint, abort, flash, make_response, redirect, render_template, request,
+    session, url_for,
+)
 
 import db
 from keys import (
-    SignupError, authenticate, create_additional_key, create_key_for_email,
-    list_keys, revoke_key,
+    SignupError, active_key_by_id, authenticate, create_additional_key,
+    create_key_for_email, list_keys, revoke_key,
 )
 
 bp = Blueprint("signup", __name__)
 
 ERRORS = {
     "invalid_email": ("البريد الإلكتروني غير صالح.", 400),
-    "email_exists": ("هذا البريد مسجل بالفعل. إذا كان لديك مفتاح يمكنك إدارة مفاتيحك من صفحة إدارة المفاتيح.", 400),
+    "email_exists": ("هذا البريد مسجل بالفعل. إذا كان لديك مفتاح فسجّل الدخول به.", 400),
     "too_many_keys": ("وصلت للحد الأقصى من المفاتيح النشطة. ألغِ مفتاحاً قبل إنشاء مفتاح جديد.", 400),
     "invalid_key": ("المفتاح غير صحيح أو ملغى.", 401),
     "last_key": ("لا يمكن إلغاء آخر مفتاح نشط. أنشئ مفتاحاً جديداً أولاً ثم ألغِ القديم.", 400),
@@ -26,8 +37,38 @@ def client_ip():
     return request.headers.get("CF-Connecting-IP") or request.remote_addr or "unknown"
 
 
+def csrf_token():
+    if "csrf" not in session:
+        session["csrf"] = secrets.token_urlsafe(24)
+    return session["csrf"]
+
+
+def check_csrf():
+    sent = request.form.get("csrf", "")
+    if not hmac.compare_digest(sent, session.get("csrf", "")):
+        abort(400)
+
+
+@bp.app_context_processor
+def inject_globals():
+    return {
+        "csrf_token": csrf_token,
+        "signed_in": bool(session.get("key_id")),
+        # Links to these pages only appear when a database is configured.
+        "signup_enabled": bool(db._configured()),
+    }
+
+
 def _page(template, status=200, **ctx):
-    return render_template(template, **ctx), status
+    response = make_response(render_template(template, **ctx), status)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def _sign_in(row):
+    session.clear()
+    session.permanent = True
+    session["key_id"] = row.id
 
 
 @bp.route("/signup", methods=["GET", "POST"])
@@ -37,98 +78,106 @@ def signup():
 
     # Honeypot: real users never fill this hidden field.
     if request.form.get("website"):
-        return _page("signup.html", status=400, enabled=True, error=ERRORS["invalid_email"][0])
-
+        return _page("signup.html", 400, enabled=True, error=ERRORS["invalid_email"][0])
     if not db.ensure_ready():
         text, status = ERRORS["unavailable"]
-        return _page("signup.html", status=status, enabled=False, error=text)
-
+        return _page("signup.html", status, enabled=False, error=text)
     try:
-        with db.session_scope() as session:
-            key = create_key_for_email(session, request.form.get("email"), client_ip())
+        with db.session_scope() as dbs:
+            key, row = create_key_for_email(dbs, request.form.get("email"), client_ip())
     except SignupError as e:
         text, status = ERRORS[e.code]
-        return _page("signup.html", status=status, enabled=True, error=text)
+        return _page("signup.html", status, enabled=True, error=text)
     except Exception:
         text, status = ERRORS["unavailable"]
-        return _page("signup.html", status=status, enabled=False, error=text)
-
-    response = make_response(render_template("key_created.html", key=key))
-    response.headers["Cache-Control"] = "no-store"  # the key is shown only once
-    return response
+        return _page("signup.html", status, enabled=False, error=text)
+    _sign_in(row)
+    return _page("key_created.html", key=key)
 
 
-def _manage_page(session, auth_key, raw_key, status=200, error=None, notice=None):
-    response = make_response(
-        render_template(
-            "manage_keys.html",
-            enabled=True,
-            keys=list_keys(session, auth_key),
-            auth_key_id=auth_key.id,
-            raw_key=raw_key,
-            error=error,
-            notice=notice,
-        ),
-        status,
-    )
-    response.headers["Cache-Control"] = "no-store"
-    return response
-
-
-def _login_page(error=None, status=200, enabled=True):
-    return _page("manage_login.html", status=status, enabled=enabled, error=error)
-
-
-@bp.route("/keys", methods=["GET", "POST"])
-def manage_keys():
-    """List, create and revoke keys. Authenticated by an existing active key."""
+@bp.route("/signin", methods=["GET", "POST"])
+def signin():
     if request.method == "GET":
-        return _login_page(enabled=db.ensure_ready())
-    return _with_key(lambda session, auth: _manage_page(session, auth, request.form["key"].strip()))
-
-
-@bp.route("/keys/create", methods=["POST"])
-def create_key():
-    def action(session, auth):
-        try:
-            new_key = create_additional_key(session, auth)
-        except SignupError as e:
-            text, status = ERRORS[e.code]
-            return _manage_page(session, auth, request.form["key"].strip(), status, error=text)
-        response = make_response(render_template("key_created.html", key=new_key))
-        response.headers["Cache-Control"] = "no-store"
-        return response
-
-    return _with_key(action)
-
-
-@bp.route("/keys/revoke", methods=["POST"])
-def revoke():
-    def action(session, auth):
-        raw = request.form["key"].strip()
-        try:
-            revoke_key(session, auth, int(request.form.get("key_id", "")))
-        except (ValueError, SignupError) as e:
-            code = e.code if isinstance(e, SignupError) else "not_found"
-            text, status = ERRORS[code]
-            return _manage_page(session, auth, raw, status, error=text)
-        return _manage_page(session, auth, raw, notice="تم إلغاء المفتاح.")
-
-    return _with_key(action)
-
-
-def _with_key(action):
+        return _page("signin.html", enabled=db.ensure_ready())
     if not db.ensure_ready():
         text, status = ERRORS["unavailable"]
-        return _login_page(text, status, enabled=False)
+        return _page("signin.html", status, enabled=False, error=text)
     try:
-        with db.session_scope() as session:
-            try:
-                auth = authenticate(session, request.form.get("key"), client_ip())
-            except SignupError as e:
-                text, status = ERRORS[e.code]
-                return _login_page(text, status)
-            return action(session, auth)
+        with db.session_scope() as dbs:
+            row = authenticate(dbs, request.form.get("key"), client_ip())
+    except SignupError as e:
+        text, status = ERRORS[e.code]
+        return _page("signin.html", status, enabled=True, error=text)
     except Exception:
         text, status = ERRORS["unavailable"]
-        return _login_page(text, status, enabled=False)
+        return _page("signin.html", status, enabled=False, error=text)
+    _sign_in(row)
+    return redirect(url_for("signup.account"))
+
+
+@bp.route("/signout", methods=["POST"])
+def signout():
+    check_csrf()
+    session.clear()
+    return redirect(url_for("home"))
+
+
+def _with_account(action):
+    """Run action(dbs, current_key) for the signed-in user, or send to /signin."""
+    if not db.ensure_ready():
+        text, status = ERRORS["unavailable"]
+        return _page("signin.html", status, enabled=False, error=text)
+    try:
+        with db.session_scope() as dbs:
+            current = active_key_by_id(dbs, session.get("key_id"))
+            if current is None:
+                session.clear()
+                return redirect(url_for("signup.signin"))
+            return action(dbs, current)
+    except Exception:
+        text, status = ERRORS["unavailable"]
+        return _page("signin.html", status, enabled=False, error=text)
+
+
+@bp.route("/account")
+def account():
+    def action(dbs, current):
+        return _page("account.html", keys=list_keys(dbs, current), current_id=current.id)
+
+    return _with_account(action)
+
+
+@bp.route("/account/keys", methods=["POST"])
+def create_key():
+    check_csrf()
+
+    def action(dbs, current):
+        try:
+            key, _row = create_additional_key(dbs, current)
+        except SignupError as e:
+            text, status = ERRORS[e.code]
+            return _page("account.html", status, keys=list_keys(dbs, current),
+                         current_id=current.id, error=text)
+        return _page("key_created.html", key=key)
+
+    return _with_account(action)
+
+
+@bp.route("/account/keys/<int:key_id>/revoke", methods=["POST"])
+def revoke(key_id):
+    check_csrf()
+
+    def action(dbs, current):
+        try:
+            revoke_key(dbs, current, key_id)
+        except SignupError as e:
+            text, status = ERRORS[e.code]
+            return _page("account.html", status, keys=list_keys(dbs, current),
+                         current_id=current.id, error=text)
+        if key_id == current.id:
+            session.clear()  # the key that signed us in is gone
+            return redirect(url_for("signup.signin"))
+        flash("تم إلغاء المفتاح.")
+        return redirect(url_for("signup.account"))
+
+    return _with_account(action)

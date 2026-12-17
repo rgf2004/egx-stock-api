@@ -1,24 +1,23 @@
 {% extends "layout.html" %}
-{% block title %}إدارة المفاتيح{% endblock %}
+{% block title %}حسابي{% endblock %}
 {% block heading %}مفاتيحك{% endblock %}
 {% block content %}
-{% if notice %}<p><strong>{{ notice }}</strong></p>{% endif %}
-{% if error %}<p><strong>{{ error }}</strong></p>{% endif %}
-<div style="overflow-x:auto">
-<table>
+{% for message in get_flashed_messages() %}<p class="notice">{{ message }}</p>{% endfor %}
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<div class="table-wrap">
+<table class="keys-table">
     <thead><tr><th>المفتاح</th><th>تاريخ الإنشاء</th><th>الحالة</th><th></th></tr></thead>
     <tbody>
     {% for k in keys %}
     <tr>
-        <td dir="ltr"><code>{{ k.prefix }}…</code>{% if k.id == auth_key_id %} (المستخدم الآن){% endif %}</td>
+        <td><code dir="ltr">{{ k.prefix }}…</code>{% if k.id == current_id %} <small>(المستخدم الآن)</small>{% endif %}</td>
         <td dir="ltr">{{ k.created_at.strftime('%Y-%m-%d') }}</td>
         <td>{% if k.revoked_at %}ملغى{% else %}نشط{% endif %}</td>
         <td>
             {% if not k.revoked_at %}
-            <form method="post" action="{{ url_for('signup.revoke') }}">
-                <input type="hidden" name="key" value="{{ raw_key }}">
-                <input type="hidden" name="key_id" value="{{ k.id }}">
-                <button type="submit">إلغاء</button>
+            <form method="post" action="{{ url_for('signup.revoke', key_id=k.id) }}" class="inline-form">
+                <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+                <button type="submit" class="small-button">إلغاء</button>
             </form>
             {% endif %}
         </td>
@@ -27,8 +26,8 @@
     </tbody>
 </table>
 </div>
-<form method="post" action="{{ url_for('signup.create_key') }}">
-    <input type="hidden" name="key" value="{{ raw_key }}">
+<form method="post" action="{{ url_for('signup.create_key') }}" class="inline-form">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <button type="submit">إنشاء مفتاح جديد</button>
 </form>
 <p>إذا ضاع أحد مفاتيحك فألغِه من هنا. لا يمكن إلغاء آخر مفتاح نشط، فأنشئ مفتاحاً جديداً أولاً.</p>

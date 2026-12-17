@@ -9,13 +9,11 @@
 </head>
 <body>
 <header>
+    {% include "_nav.html" %}
     <h1>{% block heading %}{% endblock %}</h1>
 </header>
 <main>
 {% block content %}{% endblock %}
 </main>
-<footer>
-    <p><a href="{{ url_for('home') }}">الصفحة الرئيسية</a></p>
-</footer>
 </body>
 </html>

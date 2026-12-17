@@ -1,4 +1,7 @@
+import os
 import re
+import secrets
+from datetime import timedelta
 from threading import Lock
 
 from datetime import date, datetime, timezone
@@ -15,6 +18,16 @@ from sources import (  # noqa: F401  (re-exported so tests can patch them here)
 )
 
 app = Flask(__name__)
+# Sessions (sign-in). Set SECRET_KEY in production so sign-ins survive restarts;
+# without it a random key is generated at startup and everyone is signed out
+# whenever the app restarts. Set SESSION_COOKIE_SECURE=1 behind HTTPS.
+app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE") == "1",
+    PERMANENT_SESSION_LIFETIME=timedelta(days=30),
+)
 app.register_blueprint(signup_bp)
 app.json.sort_keys = False  # keep QUOTE_FIELDS order in JSON output
 
