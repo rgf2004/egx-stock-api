@@ -11,6 +11,7 @@ from flask import Flask, Response, jsonify, render_template, url_for
 from cachetools import cached, TTLCache
 
 from signup import bp as signup_bp
+import log_redaction
 
 from sources import (  # noqa: F401  (re-exported so tests can patch them here)
     fetch_tradingview_quote,
@@ -30,6 +31,7 @@ app.config.update(
     PERMANENT_SESSION_LIFETIME=timedelta(days=30),
 )
 app.register_blueprint(signup_bp)
+log_redaction.install(app)  # never log API keys
 
 
 @app.context_processor

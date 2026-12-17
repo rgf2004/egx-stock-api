@@ -21,4 +21,4 @@ EXPOSE 5000
 # The access log adds the client IP from CF-Connecting-IP (set by Cloudflare
 # Tunnel) next to the proxy's own address.
 # One worker keeps a single in-process price cache; threads handle concurrency.
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "1", "--threads", "8", "--access-logfile", "-", "--forwarded-allow-ips", "*", "--access-logformat", "%(h)s %({cf-connecting-ip}i)s %(l)s %(u)s %(t)s \"%(r)s\" %(s)s %(b)s \"%(f)s\" \"%(a)s\"", "app:app"]
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "1", "--threads", "8", "--access-logfile", "-", "--logger-class", "log_redaction.RedactingLogger", "--forwarded-allow-ips", "*", "--access-logformat", "%(h)s %({cf-connecting-ip}i)s %(l)s %(u)s %(t)s \"%(r)s\" %(s)s %(b)s \"%(f)s\" \"%(a)s\"", "app:app"]
