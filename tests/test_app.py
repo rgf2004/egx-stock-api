@@ -150,3 +150,30 @@ def test_home_page_documents_json_and_field_endpoints(client):
     html = client.get("/").get_data(as_text=True)
     assert "/EGX/ABUK.json" in html
     assert "/EGX/ABUK/change_pct" in html
+
+
+def test_health_is_ok_and_never_calls_upstream(client):
+    r = client.get("/health")
+    assert r.status_code == 200 and r.get_json() == {"status": "ok"}
+    assert client.calls == []
+
+
+def test_status_reflects_the_source_that_answered(client, monkeypatch):
+    import status
+    status.reset()
+    assert client.get("/status").get_json()["status"] == "unknown"
+    client.get("/EGX/ABUK")  # fixture: TradingView misses, Yahoo answers
+    data = client.get("/status").get_json()
+    assert data["status"] == "degraded" and data["last_fallback_used"]
+    appmod.cache.clear()
+    monkeypatch.setattr(appmod, "fetch_tradingview_quote", lambda t: {
+        "name": t, "price": 5.0, "change": 0, "change_pct": 0, "open": 1, "high": 1,
+        "low": 1, "volume": 1, "currency": "EGP", "delayed_minutes": 15})
+    client.get("/EGX/ABUK")
+    data = client.get("/status").get_json()
+    assert data["status"] == "ok" and data["last_tradingview_ok"]
+    assert len(client.calls) == 1  # /status itself made no upstream call
+
+
+def test_home_links_to_status(client):
+    assert 'href="/status"' in client.get("/").get_data(as_text=True)
