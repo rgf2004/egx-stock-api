@@ -3,3 +3,12 @@ venv
 .git
 .gitignore
 README.md
+.github
+tests
+tickets
+CLAUDE.md
+CLAUDE.local.md
+saas-monetization-report.html
+.env
+.env.*
+*.md

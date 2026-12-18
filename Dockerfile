@@ -10,9 +10,16 @@ COPY requirements.txt .
 # Install dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Do not run as root: an unprivileged user with its own home (gunicorn keeps a
+# control socket there) is enough, the app only reads its files.
+RUN useradd --system --create-home --uid 10001 app
+ENV PYTHONDONTWRITEBYTECODE=1
+
 # Copy the entire 'app' directory contents into the container
 # This copies app.py, templates/, and static/ all at once
 COPY app/ .
+
+USER app
 
 # Expose the port Flask runs on
 EXPOSE 5000
