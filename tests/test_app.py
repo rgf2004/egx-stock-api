@@ -303,3 +303,26 @@ def test_arabic_names_failure_falls_back_to_english(client, monkeypatch):
     appmod._listing.update(stocks=None, expires=0.0)
     html = client.get("/stocks").get_data(as_text=True)
     assert client.get("/stocks").status_code == 200 and "Abou Kir" in html
+
+
+@pytest.mark.parametrize("path,needle", [("/privacy", "سياسة الخصوصية"), ("/terms", "شروط الاستخدام")])
+def test_legal_pages_render_with_contact_and_seo(client, path, needle):
+    r = client.get(path)
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200 and needle in html
+    assert "mailto:contactus@stocks.one23.fyi" in html
+    assert f'<link rel="canonical" href="https://stocks.one23.fyi{path}">' in html
+    assert 'name="robots" content="noindex"' not in html and 'lang="en"' in html
+
+
+def test_legal_pages_are_linked_and_in_the_sitemap(client):
+    for page in ("/", "/stocks"):
+        html = client.get(page).get_data(as_text=True)
+        assert 'href="/privacy"' in html and 'href="/terms"' in html
+    xml = client.get("/sitemap.xml").get_data(as_text=True)
+    assert "<loc>https://stocks.one23.fyi/privacy</loc>" in xml and "<loc>https://stocks.one23.fyi/terms</loc>" in xml
+
+
+def test_privacy_never_claims_to_store_keys_or_plain_passwords(client):
+    html = client.get("/privacy").get_data(as_text=True)
+    assert "لا نحفظ المفتاح نفسه" in html and "never stored" in html
