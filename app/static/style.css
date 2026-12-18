@@ -170,3 +170,8 @@ tbody tr:last-child td { border-bottom: 0; }
 .ticker-list a { display: block; padding: .35rem .25rem; text-decoration: none; }
 .ticker-list a:hover { text-decoration: underline; }
 .price { font-size: 1.6rem; margin: 0 0 1rem; }
+.price .currency { color: var(--muted); font-size: 1rem; }
+.price .change { font-size: 1.15rem; font-weight: 700; }
+.price-up .change { color: var(--success); }
+.price-down .change { color: var(--danger); }
+.price-flat .change { color: var(--muted); }

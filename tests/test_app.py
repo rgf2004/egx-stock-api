@@ -249,3 +249,15 @@ def test_listing_is_cached_and_failures_are_not(client, monkeypatch):
 
 def test_home_links_to_stock_index(client):
     assert 'href="/stocks"' in client.get("/").get_data(as_text=True)
+
+
+@pytest.mark.parametrize("pct,change,css,text", [
+    (2.41, 4.8, "price-up", "+4.80 (+2.41%)"),
+    (-2.41, -5.0, "price-down", "-5.00 (-2.41%)"),
+    (0, 0, "price-flat", "+0.00 (+0.00%)"),
+])
+def test_stock_page_shows_signed_colored_change(client, monkeypatch, pct, change, css, text):
+    quote = dict(PAGE_QUOTE, change=change, change_pct=pct)
+    monkeypatch.setattr(appmod, "fetch_tradingview_quote", lambda t: dict(quote))
+    html = client.get("/stock/ABUK").get_data(as_text=True)
+    assert f'class="price {css}"' in html and text in html
