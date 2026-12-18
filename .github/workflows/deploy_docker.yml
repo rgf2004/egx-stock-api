@@ -5,29 +5,44 @@ on:
     tags:
       - 'v*.*.*' # Trigger on tags like v1.0.0, v1.0.1, etc.
 
+# Nothing in this workflow needs more than reading the repository: the image is
+# pushed to Docker Hub with the secrets below, not with the GitHub token.
+permissions:
+  contents: read
+
 env:
   DOCKER_IMAGE_NAME: egx-stock-api # Name of your Docker image
 
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write # Required for pushing to GitHub Container Registry, but good practice for any registry interaction.
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0 # needed to check the tag against main
+
+      # Only commits that went through a pull request (and its tests) reach main,
+      # so refuse to publish a tag that points anywhere else.
+      - name: Check the tagged commit is on main
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME points to a commit that is not on main; refusing to publish."
+            exit 1
+          fi
 
       - name: Log in to Docker Hub
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: Extract Docker metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         with:
           images: ${{ secrets.DOCKER_USERNAME }}/${{ env.DOCKER_IMAGE_NAME }}
           tags: |
@@ -35,7 +50,7 @@ jobs:
             type=semver,pattern={{major}}.{{minor}} # Additional tag for major.minor version
 
       - name: Build and push Docker image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
         with:
           context: . # Build context is the root of the repository
           file: ./Dockerfile # Path to your Dockerfile
