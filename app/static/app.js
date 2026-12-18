@@ -10,3 +10,22 @@ document.addEventListener("click", function (event) {
         setTimeout(function () { button.textContent = original; }, 1800);
     });
 });
+
+// Stock index filter: <input id="stock-filter"> hides rows of #stock-table that do not match.
+(function () {
+    var input = document.getElementById("stock-filter");
+    var table = document.getElementById("stock-table");
+    if (!input || !table) return;
+    var rows = table.querySelectorAll("tbody tr");
+    var none = document.getElementById("no-match");
+    input.addEventListener("input", function () {
+        var q = input.value.trim().toLowerCase();
+        var shown = 0;
+        rows.forEach(function (row) {
+            var match = !q || row.getAttribute("data-search").indexOf(q) !== -1;
+            row.hidden = !match;
+            if (match) shown++;
+        });
+        if (none) none.hidden = shown !== 0;
+    });
+})();

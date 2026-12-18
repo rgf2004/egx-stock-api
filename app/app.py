@@ -65,13 +65,29 @@ _listing = {"stocks": None, "expires": 0.0}
 _listing_lock = Lock()
 
 
+_ARABIC = re.compile(r"[\u0600-\u06FF]")
+
+
+def _add_arabic_names(stocks):
+    """Adds "name_ar" (None when TradingView has no Arabic name for the stock)."""
+    try:
+        arabic = {s["ticker"]: s["name"] for s in fetch_tradingview_listing("ar") or []}
+    except Exception:
+        arabic = {}
+    return [
+        {**s, "name_ar": arabic[s["ticker"]] if _ARABIC.search(arabic.get(s["ticker"], "")) else None}
+        for s in stocks
+    ]
+
+
 def get_stock_list():
     """[{"ticker", "name"}, ...] sorted by ticker, or [] if upstream is unavailable."""
     with _listing_lock:
         if _listing["stocks"] and time.monotonic() < _listing["expires"]:
             return _listing["stocks"]
-        stocks = fetch_tradingview_listing()
+        stocks = fetch_tradingview_listing("en")
         if stocks:
+            stocks = _add_arabic_names(stocks)
             _listing["stocks"] = stocks
             _listing["expires"] = time.monotonic() + LISTING_TTL
             return stocks
@@ -216,9 +232,9 @@ def stock_page(ticker):
     stocks = get_stock_list()
     if not stocks:
         return render_template('stock_unavailable.html'), 503
-    names = {s["ticker"]: s["name"] for s in stocks}
+    by_ticker = {s["ticker"]: s for s in stocks}
     upper = ticker.upper()
-    if upper not in names:
+    if upper not in by_ticker:
         abort(404)
     if ticker != upper:
         return redirect(url_for('stock_page', ticker=upper), code=301)
@@ -226,7 +242,7 @@ def stock_page(ticker):
         quote = get_quote_for_ticker(upper)
     except Exception:
         quote = None
-    return render_template('stock.html', ticker=upper, name=names[upper], quote=quote, site=SITE)
+    return render_template('stock.html', ticker=upper, stock=by_ticker[upper], quote=quote, site=SITE)
 
 
 @app.route('/stock/<ticker>')

@@ -1,7 +1,7 @@
 {% extends "layout.html" %}
 {% block head %}
     <title>أسعار أسهم البورصة المصرية: قائمة كل الأسهم | EGX stock prices</title>
-    <meta name="description" content="قائمة بجميع أسهم البورصة المصرية ({{ stocks|length }} سهماً) مع صفحة لكل سهم وطريقة جلب سعره في جوجل شيت وإكسيل. EGX stock list.">
+    <meta name="description" content="قائمة بجميع أسهم البورصة المصرية ({{ stocks|length }} سهماً) بأسمائها العربية مع صفحة لكل سهم وطريقة جلب سعره في جوجل شيت وإكسيل. EGX stock list.">
     <link rel="canonical" href="https://stocks.one23.fyi/stocks">
 {% endblock %}
 {% block heading %}أسهم البورصة المصرية{% endblock %}
@@ -9,11 +9,21 @@
 {% block content %}
 <div class="card">
     {% if stocks %}
-    <ul class="ticker-list">
+    <input type="search" id="stock-filter" class="filter-input" placeholder="ابحث بالرمز أو اسم الشركة… Search" autocomplete="off" aria-label="ابحث عن سهم">
+    <div class="table-wrap">
+    <table class="stock-table" id="stock-table">
+        <thead><tr><th>الرمز</th><th>الشركة</th></tr></thead>
+        <tbody>
         {% for s in stocks %}
-        <li><a href="{{ url_for('stock_page', ticker=s.ticker) }}"><strong dir="ltr">{{ s.ticker }}</strong> <span dir="ltr">{{ s.name }}</span></a></li>
+        <tr data-search="{{ (s.ticker ~ ' ' ~ (s.name_ar or '') ~ ' ' ~ s.name)|lower }}">
+            <td dir="ltr"><a href="{{ url_for('stock_page', ticker=s.ticker) }}"><strong>{{ s.ticker }}</strong></a></td>
+            <td><a href="{{ url_for('stock_page', ticker=s.ticker) }}">{{ s.name_ar or s.name }}</a>{% if s.name_ar %} <span class="muted-name" dir="ltr">{{ s.name }}</span>{% endif %}</td>
+        </tr>
         {% endfor %}
-    </ul>
+        </tbody>
+    </table>
+    </div>
+    <p class="form-note" id="no-match" hidden>لا توجد نتائج مطابقة.</p>
     {% else %}
     <div class="alert alert-warning" role="alert">القائمة غير متاحة حالياً، حاول بعد قليل.</div>
     {% endif %}
