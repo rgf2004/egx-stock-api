@@ -12,6 +12,7 @@ from cachetools import cached, TTLCache
 
 from signup import bp as signup_bp
 import access
+import status
 import log_redaction
 
 from sources import (  # noqa: F401  (re-exported so tests can patch them here)
@@ -91,11 +92,13 @@ def get_quote_for_ticker(ticker):
     # 1. TradingView has intraday EGX data; Yahoo is end-of-day only
     quote = fetch_tradingview_quote(upper_ticker)
     if quote is not None:
+        status.record("tradingview")
         return {"ticker": upper_ticker, **quote, "updated": _now()}
 
     # 2. Fall back to Yahoo with .CA first as it's for EGX stocks
     price = fetch_stock_data_with_suffix(symbol_with_ca)
     if price is not None:
+        status.record("yahoo")
         return _price_only_quote(upper_ticker, price)
 
     # 3. If no data, try to find the correct symbol via yf.Search
@@ -103,6 +106,7 @@ def get_quote_for_ticker(ticker):
     if found_symbol:
         price_from_search = fetch_stock_data_with_suffix(found_symbol)
         if price_from_search is not None:
+            status.record("yahoo")
             return _price_only_quote(upper_ticker, price_from_search)
 
     # 4. If all attempts fail, return None
@@ -118,6 +122,18 @@ def get_price_for_ticker(ticker):
 @app.route('/')
 def home():
     return render_template('index.html')
+
+@app.route('/health')
+def health():
+    """Liveness for uptime monitors: never calls upstream or the database."""
+    return jsonify(status="ok")
+
+
+@app.route('/status')
+def data_status():
+    """Which source served the latest real lookups (no upstream calls here)."""
+    return jsonify(status.snapshot())
+
 
 @app.route('/EGX/<ticker>')
 def get_stock_price(ticker):
