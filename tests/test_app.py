@@ -35,7 +35,9 @@ def client(monkeypatch):
     monkeypatch.setattr(appmod, "find_cairo_ticker_via_yf_search", lambda q: None)
     appmod.cache.clear()
     listing = [{"ticker": "ABUK", "name": "Abou Kir Fertilizers"}, {"ticker": "ORWE", "name": "Oriental Weavers"}]
-    monkeypatch.setattr(appmod, "fetch_tradingview_listing", lambda: list(listing))
+    arabic = {"ABUK": "ابوقير للاسمدة", "ORWE": "Oriental Weavers"}  # ORWE: no Arabic name upstream
+    monkeypatch.setattr(appmod, "fetch_tradingview_listing", lambda lang="en": [
+        {"ticker": r["ticker"], "name": arabic[r["ticker"]] if lang == "ar" else r["name"]} for r in listing])
     appmod._listing.update(stocks=None, expires=0.0)
     c = appmod.app.test_client()
     c.calls = calls
@@ -216,7 +218,7 @@ def test_stock_page_without_a_quote_still_renders(client):
 
 
 def test_stock_pages_are_503_when_the_list_is_unavailable(client, monkeypatch):
-    monkeypatch.setattr(appmod, "fetch_tradingview_listing", lambda: None)
+    monkeypatch.setattr(appmod, "fetch_tradingview_listing", lambda lang="en": None)
     assert client.get("/stocks/ABUK").status_code == 503
     assert client.get("/stocks").status_code == 503
 
@@ -235,8 +237,9 @@ def test_sitemap_lists_stock_pages(client):
 def test_listing_is_cached_and_failures_are_not(client, monkeypatch):
     calls = []
 
-    def listing():
-        calls.append(1)
+    def listing(lang="en"):
+        if lang == "en":
+            calls.append(1)
         return None if len(calls) == 1 else [{"ticker": "ABUK", "name": "A"}]
 
     monkeypatch.setattr(appmod, "fetch_tradingview_listing", listing)
@@ -274,3 +277,29 @@ def test_egx_root_redirects_to_the_index(client, path):
     r = client.get(path)
     assert r.status_code == 301 and r.headers["Location"].endswith("/stocks")
     assert client.calls == []
+
+
+def test_index_has_one_row_per_stock_with_arabic_names_and_filter(client):
+    html = client.get("/stocks").get_data(as_text=True)
+    assert html.count("<tr data-search=") == 2
+    assert "ابوقير للاسمدة" in html and "Abou Kir Fertilizers" in html   # Arabic first, English secondary
+    assert "Oriental Weavers" in html                                    # English fallback
+    assert 'id="stock-filter"' in html and 'data-search="abuk ابوقير للاسمدة abou kir fertilizers"' in html
+
+
+def test_stock_page_uses_arabic_name_and_has_back_link(client, monkeypatch):
+    monkeypatch.setattr(appmod, "fetch_tradingview_quote", lambda t: dict(PAGE_QUOTE))
+    html = client.get("/stocks/ABUK").get_data(as_text=True)
+    assert "سعر سهم ابوقير للاسمدة" in html and "Abou Kir Fertilizers" in html
+    assert '<a class="back-link" href="/stocks">' in html
+    assert 'class="all-stocks"' in html
+    fallback = client.get("/stocks/ORWE").get_data(as_text=True)
+    assert "سعر سهم ORWE" in fallback  # no Arabic name: ticker in the heading
+
+
+def test_arabic_names_failure_falls_back_to_english(client, monkeypatch):
+    monkeypatch.setattr(appmod, "fetch_tradingview_listing",
+                        lambda lang="en": [{"ticker": "ABUK", "name": "Abou Kir"}] if lang == "en" else None)
+    appmod._listing.update(stocks=None, expires=0.0)
+    html = client.get("/stocks").get_data(as_text=True)
+    assert client.get("/stocks").status_code == 200 and "Abou Kir" in html

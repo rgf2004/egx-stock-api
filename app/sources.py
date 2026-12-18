@@ -65,11 +65,12 @@ def fetch_tradingview_quote(ticker):
         return None
 
 
-def fetch_tradingview_listing():
+def fetch_tradingview_listing(lang="en"):
     """
     All EGX stocks as a list of {"ticker", "name"} (one scanner call), or None
-    on any failure. Used for the stock index and per-stock pages, and cached
-    for hours by the caller.
+    on any failure. `lang` ("en" or "ar") picks the language of the names; Arabic
+    names are missing for some stocks, where TradingView returns the English one.
+    Used for the stock index and per-stock pages, and cached for hours by the caller.
     """
     try:
         r = requests.post(
@@ -77,6 +78,7 @@ def fetch_tradingview_listing():
             json={
                 "columns": ["name", "description", "type"],
                 "range": [0, 1000],
+                "options": {"lang": lang},
                 "sort": {"sortBy": "name", "sortOrder": "asc"},
             },
             timeout=8,

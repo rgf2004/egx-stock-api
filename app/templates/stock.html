@@ -1,5 +1,7 @@
 {% extends "layout.html" %}
-{% set title_ar = 'سعر سهم ' ~ ticker ~ ' في البورصة المصرية' %}
+{% set name = stock.name %}
+{% set name_ar = stock.name_ar %}
+{% set title_ar = 'سعر سهم ' ~ (name_ar ~ ' (' ~ ticker ~ ')' if name_ar else ticker) ~ ' في البورصة المصرية' %}
 {% set desc = ('سعر سهم ' ~ ticker ~ ' (' ~ name ~ ') في البورصة المصرية' ~ ((': ' ~ quote.price ~ ' جنيه') if quote else '') ~ '، متأخر حوالي 15 دقيقة، وطريقة جلبه في جوجل شيت وإكسيل. ' ~ ticker ~ ' EGX stock price.') %}
 {% block head %}
     <title>{{ title_ar }} | {{ ticker }} EGX stock price</title>
@@ -19,8 +21,13 @@
         ]
     } | tojson }}</script>
 {% endblock %}
-{% block heading %}سعر سهم {{ ticker }}{% endblock %}
-{% block lede %}<p class="lede" dir="ltr">{{ name }} · EGX:{{ ticker }}</p>{% endblock %}
+{% block page_header %}
+    <header class="page-header">
+        <a class="back-link" href="{{ url_for('stock_index') }}">&rarr; كل الأسهم</a>
+        <h1>سعر سهم {{ name_ar or ticker }}{% if name_ar %} <span class="ticker-tag" dir="ltr">{{ ticker }}</span>{% endif %}</h1>
+        <p class="lede" dir="ltr">{{ name }} · EGX:{{ ticker }}</p>
+    </header>
+{% endblock %}
 {% block content %}
 <div class="card">
     {% if quote %}
@@ -56,6 +63,6 @@
         <button type="button" class="btn-secondary btn-sm copy-btn" data-copy-target="snippet-excel">نسخ</button>
     </div>
     <p class="form-note">لحقل واحد مثل نسبة التغير: <code dir="ltr">{{ site }}/EGX/{{ ticker }}/change_pct</code> · للبيانات الكاملة: <code dir="ltr">{{ site }}/EGX/{{ ticker }}.json</code></p>
-    <p><a href="{{ url_for('stock_index') }}">كل أسهم البورصة المصرية</a></p>
 </div>
+<p class="all-stocks"><a class="btn btn-secondary" href="{{ url_for('stock_index') }}">كل أسهم البورصة المصرية</a></p>
 {% endblock %}
