@@ -310,7 +310,7 @@ def test_legal_pages_render_with_contact_and_seo(client, path, needle):
     r = client.get(path)
     html = r.get_data(as_text=True)
     assert r.status_code == 200 and needle in html
-    assert "mailto:contactus@stocks.one23.fyi" in html
+    assert "mailto:contactus@one23.fyi" in html
     assert f'<link rel="canonical" href="https://stocks.one23.fyi{path}">' in html
     assert 'name="robots" content="noindex"' not in html and 'lang="en"' in html
 

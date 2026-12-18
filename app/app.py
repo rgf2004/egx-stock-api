@@ -41,7 +41,7 @@ access.init_app(app)  # API key checks and rate limits on the price endpoints
 
 # Where privacy/terms readers (and Google's add-on review) can reach us. Must be a
 # working mailbox; override with the CONTACT_EMAIL environment variable.
-CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "contactus@stocks.one23.fyi")
+CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "contactus@one23.fyi")
 LEGAL_UPDATED = "2026-12-18"
 
 
