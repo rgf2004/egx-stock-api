@@ -31,3 +31,6 @@ jobs:
 
       - name: Run tests
         run: pytest -q
+
+      - name: Test the Google Sheets add-on logic
+        run: node --test sheets-addon/test/*.test.js
