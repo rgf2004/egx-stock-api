@@ -1,5 +1,5 @@
 # Use a lightweight Python image
-FROM python:3.15-slim
+FROM python:3.10-slim
 
 # Set the directory where our code will live inside the container
 WORKDIR /app
