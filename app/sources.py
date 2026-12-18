@@ -65,6 +65,33 @@ def fetch_tradingview_quote(ticker):
         return None
 
 
+def fetch_tradingview_listing():
+    """
+    All EGX stocks as a list of {"ticker", "name"} (one scanner call), or None
+    on any failure. Used for the stock index and per-stock pages, and cached
+    for hours by the caller.
+    """
+    try:
+        r = requests.post(
+            TV_SCAN_URL,
+            json={
+                "columns": ["name", "description", "type"],
+                "range": [0, 1000],
+                "sort": {"sortBy": "name", "sortOrder": "asc"},
+            },
+            timeout=8,
+        )
+        r.raise_for_status()
+        stocks = []
+        for row in r.json().get("data") or []:
+            ticker, name, kind = row["d"]
+            if kind == "stock" and ticker and ticker.isalnum():
+                stocks.append({"ticker": ticker.upper(), "name": name or ticker})
+        return stocks or None
+    except Exception:
+        return None
+
+
 def fetch_stock_data_with_suffix(symbol):
     """Helper function to fetch stock data for a given symbol."""
     try:

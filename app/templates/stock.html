@@ -1,0 +1,61 @@
+{% extends "layout.html" %}
+{% set title_ar = 'سعر سهم ' ~ ticker ~ ' في البورصة المصرية' %}
+{% set desc = ('سعر سهم ' ~ ticker ~ ' (' ~ name ~ ') في البورصة المصرية' ~ ((': ' ~ quote.price ~ ' جنيه') if quote else '') ~ '، متأخر حوالي 15 دقيقة، وطريقة جلبه في جوجل شيت وإكسيل. ' ~ ticker ~ ' EGX stock price.') %}
+{% block head %}
+    <title>{{ title_ar }} | {{ ticker }} EGX stock price</title>
+    <meta name="description" content="{{ desc }}">
+    <link rel="canonical" href="{{ site }}/stocks/{{ ticker }}">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{{ title_ar }}">
+    <meta property="og:description" content="{{ desc }}">
+    <meta property="og:url" content="{{ site }}/stocks/{{ ticker }}">
+    <script type="application/ld+json">{{ {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "الرئيسية", "item": site ~ "/"},
+            {"@type": "ListItem", "position": 2, "name": "الأسهم", "item": site ~ "/stocks"},
+            {"@type": "ListItem", "position": 3, "name": ticker, "item": site ~ "/stocks/" ~ ticker}
+        ]
+    } | tojson }}</script>
+{% endblock %}
+{% block heading %}سعر سهم {{ ticker }}{% endblock %}
+{% block lede %}<p class="lede" dir="ltr">{{ name }} · EGX:{{ ticker }}</p>{% endblock %}
+{% block content %}
+<div class="card">
+    {% if quote %}
+    {% set pct = quote.change_pct %}
+    {% set trend = 'flat' if pct is none or pct == 0 else ('up' if pct > 0 else 'down') %}
+    <p class="price price-{{ trend }}" dir="ltr">
+        <strong>{{ quote.price }}</strong> <span class="currency">{{ quote.currency or 'EGP' }}</span>
+        {% if pct is not none %}<span class="change">{% if quote.change is not none %}{{ '%+.2f' % quote.change }} {% endif %}({{ '%+.2f' % pct }}%)</span>{% endif %}
+    </p>
+    <div class="table-wrap">
+    <table>
+        <tbody>
+            {% for label, value in [('الافتتاح', quote.open), ('الأعلى', quote.high), ('الأدنى', quote.low), ('حجم التداول', quote.volume)] %}
+            {% if value is not none %}<tr><th>{{ label }}</th><td dir="ltr">{{ value }}</td></tr>{% endif %}
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    <p class="form-note">الأسعار متأخرة حوالي 15 دقيقة أثناء ساعات التداول، وخارجها تُعرض آخر أسعار الإغلاق. للمعلومات العامة فقط وليست نصيحة استثمارية.</p>
+    {% else %}
+    <div class="alert alert-warning" role="alert">لا يوجد سعر متاح لهذا السهم حالياً.</div>
+    {% endif %}
+</div>
+<div class="card">
+    <h2>جلب السعر في جوجل شيت</h2>
+    <div class="snippet">
+        <pre><code id="snippet-sheets">=IMPORTDATA("{{ site }}/EGX/{{ ticker }}")</code></pre>
+        <button type="button" class="btn-secondary btn-sm copy-btn" data-copy-target="snippet-sheets">نسخ</button>
+    </div>
+    <h2>جلب السعر في إكسيل</h2>
+    <div class="snippet">
+        <pre><code id="snippet-excel">=WEBSERVICE("{{ site }}/EGX/{{ ticker }}")</code></pre>
+        <button type="button" class="btn-secondary btn-sm copy-btn" data-copy-target="snippet-excel">نسخ</button>
+    </div>
+    <p class="form-note">لحقل واحد مثل نسبة التغير: <code dir="ltr">{{ site }}/EGX/{{ ticker }}/change_pct</code> · للبيانات الكاملة: <code dir="ltr">{{ site }}/EGX/{{ ticker }}.json</code></p>
+    <p><a href="{{ url_for('stock_index') }}">كل أسهم البورصة المصرية</a></p>
+</div>
+{% endblock %}

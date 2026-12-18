@@ -1,13 +1,14 @@
 import os
 import re
 import secrets
+import time
 from datetime import timedelta
 from pathlib import Path
 from threading import Lock
 
 from datetime import date, datetime, timezone
 
-from flask import Flask, Response, jsonify, render_template, url_for
+from flask import Flask, Response, abort, jsonify, redirect, render_template, url_for
 from cachetools import cached, TTLCache
 
 from signup import bp as signup_bp
@@ -16,6 +17,7 @@ import status
 import log_redaction
 
 from sources import (  # noqa: F401  (re-exported so tests can patch them here)
+    fetch_tradingview_listing,
     fetch_tradingview_quote,
     fetch_stock_data_with_suffix,
     find_cairo_ticker_via_yf_search,
@@ -54,6 +56,27 @@ app.json.sort_keys = False  # keep QUOTE_FIELDS order in JSON output
 # Cache with a TTL of 60 seconds and a max size of 1024
 cache = TTLCache(maxsize=1024, ttl=60)
 cache_lock = Lock()
+
+# The list of EGX stocks changes rarely, so keep it for hours. It is fetched on
+# demand (first request after it expires), never by a background job, and a
+# failed fetch is not cached.
+LISTING_TTL = 6 * 3600
+_listing = {"stocks": None, "expires": 0.0}
+_listing_lock = Lock()
+
+
+def get_stock_list():
+    """[{"ticker", "name"}, ...] sorted by ticker, or [] if upstream is unavailable."""
+    with _listing_lock:
+        if _listing["stocks"] and time.monotonic() < _listing["expires"]:
+            return _listing["stocks"]
+        stocks = fetch_tradingview_listing()
+        if stocks:
+            _listing["stocks"] = stocks
+            _listing["expires"] = time.monotonic() + LISTING_TTL
+            return stocks
+        return _listing["stocks"] or []  # serve a stale list rather than nothing
+
 
 # A ticker (ABUK) or an ISIN (EGS...): letters and digits only. Anything else is
 # rejected before it can reach Yahoo, so random input cannot bypass the cache
@@ -175,18 +198,65 @@ def get_stock_field(ticker, field):
     return str(quote[field])
 
 
+SITE = "https://stocks.one23.fyi"
+
+
+@app.route('/stocks')
+def stock_index():
+    stocks = get_stock_list()
+    return render_template('stocks.html', stocks=stocks), (200 if stocks else 503)
+
+
+@app.route('/stocks/<ticker>')
+def stock_page(ticker):
+    if not TICKER_RE.fullmatch(ticker):
+        abort(404)
+    # Only real EGX tickers reach the quote lookup, so crawlers and random URLs
+    # cannot trigger upstream calls.
+    stocks = get_stock_list()
+    if not stocks:
+        return render_template('stock_unavailable.html'), 503
+    names = {s["ticker"]: s["name"] for s in stocks}
+    upper = ticker.upper()
+    if upper not in names:
+        abort(404)
+    if ticker != upper:
+        return redirect(url_for('stock_page', ticker=upper), code=301)
+    try:
+        quote = get_quote_for_ticker(upper)
+    except Exception:
+        quote = None
+    return render_template('stock.html', ticker=upper, name=names[upper], quote=quote, site=SITE)
+
+
+@app.route('/stock/<ticker>')
+def legacy_stock_page(ticker):
+    """Old URL of the stock page; kept as a permanent redirect."""
+    if not TICKER_RE.fullmatch(ticker):
+        abort(404)
+    return redirect(url_for('stock_page', ticker=ticker.upper()), code=301)
+
+
+@app.route('/EGX')
+@app.route('/EGX/')
+def egx_root():
+    """The data API lives under /EGX/<ticker>; people who trim the URL get the index."""
+    return redirect(url_for('stock_index'), code=301)
+
+
 @app.route('/sitemap.xml')
 def sitemap():
+    today = date.today().isoformat()
+    paths = ['/', '/stocks'] + [f"/stocks/{s['ticker']}" for s in get_stock_list()]
+    urls = ''.join(f'  <url><loc>{SITE}{p}</loc><lastmod>{today}</lastmod></url>\n' for p in paths)
     xml = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        '  <url><loc>https://stocks.one23.fyi/</loc>'
-        f'<lastmod>{date.today().isoformat()}</lastmod></url>\n'
+        + urls +
         '</urlset>\n'
     )
     return Response(xml, mimetype='application/xml')
 
-# Google Verification File Routes
 @app.route('/google06da84292227ed11.html')
 def google_verification_1():
     return render_template('google06da84292227ed11.html')

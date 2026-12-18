@@ -36,6 +36,10 @@
 
 {% block content %}
 <section class="card">
+    <p><a href="{{ url_for('stock_index') }}">تصفح كل أسهم البورصة المصرية وجرّب صيغة كل سهم</a></p>
+</section>
+
+<section class="card">
     <h2>طريقة الاستخدام</h2>
     <p>قم بإضافة رمز السهم (Ticker) بجانب عنوان الموقع وسيُرجع الموقع آخر سعر للسهم.</p>
     <p>كمثال، إذا كان رمز سهم شركة النساجون الشرقيون هو ORWE، سيكون عنوان الموقع كالتالي: <code>https://stocks.one23.fyi/EGX/ORWE</code></p>

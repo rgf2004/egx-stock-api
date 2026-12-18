@@ -1,0 +1,9 @@
+{% extends "layout.html" %}
+{% block title %}غير متاح حالياً{% endblock %}
+{% block heading %}الصفحة غير متاحة حالياً{% endblock %}
+{% block content %}
+<div class="card">
+    <div class="alert alert-warning" role="alert">تعذّر تحميل بيانات الأسهم الآن، حاول بعد قليل.</div>
+    <p><a class="btn" href="{{ url_for('home') }}">الصفحة الرئيسية</a></p>
+</div>
+{% endblock %}

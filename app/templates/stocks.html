@@ -1,0 +1,21 @@
+{% extends "layout.html" %}
+{% block head %}
+    <title>أسعار أسهم البورصة المصرية: قائمة كل الأسهم | EGX stock prices</title>
+    <meta name="description" content="قائمة بجميع أسهم البورصة المصرية ({{ stocks|length }} سهماً) مع صفحة لكل سهم وطريقة جلب سعره في جوجل شيت وإكسيل. EGX stock list.">
+    <link rel="canonical" href="https://stocks.one23.fyi/stocks">
+{% endblock %}
+{% block heading %}أسهم البورصة المصرية{% endblock %}
+{% block lede %}<p class="lede">اختر السهم لعرض سعره المتأخر 15 دقيقة وصيغة جلبه في جوجل شيت وإكسيل. · EGX stocks</p>{% endblock %}
+{% block content %}
+<div class="card">
+    {% if stocks %}
+    <ul class="ticker-list">
+        {% for s in stocks %}
+        <li><a href="{{ url_for('stock_page', ticker=s.ticker) }}"><strong dir="ltr">{{ s.ticker }}</strong> <span dir="ltr">{{ s.name }}</span></a></li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <div class="alert alert-warning" role="alert">القائمة غير متاحة حالياً، حاول بعد قليل.</div>
+    {% endif %}
+</div>
+{% endblock %}
