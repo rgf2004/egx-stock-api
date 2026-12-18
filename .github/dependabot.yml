@@ -1,15 +1,28 @@
 version: 2
 updates:
+  # Minor and patch updates arrive as one PR per ecosystem; major updates stay
+  # separate so each one is reviewed on its own.
   - package-ecosystem: pip
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      python-minor-patch:
+        update-types: [minor, patch]
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
+    # The Python version of the image is changed by hand, together with CI and
+    # the dependencies, never by an automatic PR.
+    ignore:
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
