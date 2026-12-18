@@ -39,6 +39,17 @@ log_redaction.install(app)  # never log API keys
 access.init_app(app)  # API key checks and rate limits on the price endpoints
 
 
+# Where privacy/terms readers (and Google's add-on review) can reach us. Must be a
+# working mailbox; override with the CONTACT_EMAIL environment variable.
+CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "contactus@one23.fyi")
+LEGAL_UPDATED = "2026-12-18"
+
+
+@app.context_processor
+def legal_context():
+    return {"contact_email": CONTACT_EMAIL}
+
+
 @app.context_processor
 def static_helpers():
     def static_v(filename):
@@ -260,10 +271,20 @@ def egx_root():
     return redirect(url_for('stock_index'), code=301)
 
 
+@app.route('/privacy')
+def privacy():
+    return render_template('privacy.html', updated=LEGAL_UPDATED, site=SITE)
+
+
+@app.route('/terms')
+def terms():
+    return render_template('terms.html', updated=LEGAL_UPDATED, site=SITE)
+
+
 @app.route('/sitemap.xml')
 def sitemap():
     today = date.today().isoformat()
-    paths = ['/', '/stocks'] + [f"/stocks/{s['ticker']}" for s in get_stock_list()]
+    paths = ['/', '/stocks', '/privacy', '/terms'] + [f"/stocks/{s['ticker']}" for s in get_stock_list()]
     urls = ''.join(f'  <url><loc>{SITE}{p}</loc><lastmod>{today}</lastmod></url>\n' for p in paths)
     xml = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'

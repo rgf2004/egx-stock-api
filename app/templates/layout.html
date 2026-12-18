@@ -27,7 +27,7 @@
     <div class="container">
     {% block footer %}
         <p>الأسعار للمعلومات العامة فقط، ومتأخرة حوالي 15 دقيقة، وليست نصيحة استثمارية.</p>
-        <div class="footer-links"><a href="{{ url_for('home') }}">الصفحة الرئيسية</a></div>
+        <div class="footer-links"><a href="{{ url_for('home') }}">الصفحة الرئيسية</a> <a href="{{ url_for('privacy') }}">سياسة الخصوصية</a> <a href="{{ url_for('terms') }}">شروط الاستخدام</a></div>
     {% endblock %}
     </div>
 </footer>

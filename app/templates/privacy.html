@@ -1,0 +1,67 @@
+{% extends "layout.html" %}
+{% block head %}
+    <title>سياسة الخصوصية | Privacy policy | أسعار الأسهم المصرية</title>
+    <meta name="description" content="ما البيانات التي نحفظها في موقع أسعار الأسهم المصرية وإضافة EGX Prices لجداول جوجل، ولماذا، وكيف تطلب حذفها. Privacy policy.">
+    <link rel="canonical" href="{{ site }}/privacy">
+{% endblock %}
+{% block heading %}سياسة الخصوصية{% endblock %}
+{% block lede %}<p class="lede">آخر تحديث: {{ updated }} · Privacy policy (English below)</p>{% endblock %}
+{% block content %}
+<div class="card legal">
+    <h2>من نحن</h2>
+    <p>موقع stocks.one23.fyi يقدّم أسعار أسهم البورصة المصرية (متأخرة حوالي 15 دقيقة) عبر صفحات ويب وواجهة API وإضافة EGX Prices لجداول بيانات جوجل. يديره مطوّر مستقل. للتواصل: <a href="mailto:{{ contact_email }}" dir="ltr">{{ contact_email }}</a></p>
+
+    <h2>البيانات التي نحفظها</h2>
+    <ul>
+        <li><strong>استخدام الأسعار بدون حساب:</strong> لا نطلب منك شيئاً. تُسجَّل طلبات الخادم المعتادة (عنوان IP، الرابط المطلوب، المتصفح، الوقت) لتشغيل الخدمة وحمايتها من إساءة الاستخدام.</li>
+        <li><strong>الحساب (اختياري):</strong> بريدك الإلكتروني وكلمة المرور. كلمة المرور لا تُحفظ نصاً أبداً، بل تُحفظ بصيغة مشفّرة لا يمكن عكسها.</li>
+        <li><strong>مفاتيح API:</strong> نحفظ بصمة مشفّرة للمفتاح وأول أحرف منه للتعرّف عليه، وتاريخ الإنشاء والإلغاء وآخر استخدام، وعدد الطلبات اليومي لكل مفتاح. لا نحفظ المفتاح نفسه، ولهذا يظهر لك مرة واحدة فقط.</li>
+        <li><strong>ملف تعريف ارتباط واحد (cookie):</strong> يُستخدم فقط لإبقائك مسجّلاً الدخول بعد تسجيل الدخول. لا نستخدم ملفات تتبّع أو إعلانات أو أدوات تحليل.</li>
+    </ul>
+    <p>تُخفى مفاتيح API من سجلات الخادم، ولا نسجّل كلمات المرور أو محتوى النماذج.</p>
+
+    <h2>إضافة EGX Prices لجداول جوجل</h2>
+    <ul>
+        <li>الإضافة ترسل إلى خدمتنا رموز الأسهم التي تكتبها في الصيغة <span dir="ltr">=EGX(...)</span>، ومفتاح API إن حفظته فقط.</li>
+        <li>لا تقرأ الإضافة ولا تخزّن ولا ترسل أي محتوى آخر من جداولك أو من حسابك في جوجل.</li>
+        <li>يُحفظ مفتاح API (إن أدخلته) في إعدادات المستخدم داخل جوجل، وتُحفظ الأسعار مؤقتاً لمدة دقيقة لتقليل الطلبات.</li>
+    </ul>
+
+    <h2>لماذا نستخدم البيانات</h2>
+    <p>لتشغيل الموقع والحساب، وتطبيق حدود الاستخدام وقياسه، وحماية الخدمة من الإساءة. لا نبيع بياناتك ولا نشاركها مع أي جهة لأغراض تسويقية أو إعلانية.</p>
+
+    <h2>الجهات التي تعالج الحركة</h2>
+    <p>تمرّ الطلبات عبر شبكة Cloudflare، ونحصل على الأسعار من مزوّدي بيانات عامين (مثل TradingView وYahoo Finance) دون إرسال أي بيانات عنك إليهم، فهم يتلقون فقط رمز السهم المطلوب.</p>
+
+    <h2>حقوقك</h2>
+    <p>يمكنك في أي وقت إلغاء مفاتيحك من صفحة «حسابي». ولطلب حذف حسابك وبياناتك أو الاطلاع عليها راسلنا على <a href="mailto:{{ contact_email }}" dir="ltr">{{ contact_email }}</a> وسنردّ في أقرب وقت وخلال 30 يوماً.</p>
+
+    <h2>التغييرات</h2>
+    <p>قد نحدّث هذه السياسة، وسنغيّر تاريخ «آخر تحديث» أعلاه عند ذلك.</p>
+</div>
+
+<div class="card legal" dir="ltr" lang="en">
+    <h2>Privacy policy (English)</h2>
+    <p>Last updated: {{ updated }}. stocks.one23.fyi provides delayed (about 15 minutes) Egyptian Exchange prices through web pages, an API, and the EGX Prices add-on for Google Sheets. It is run by an independent developer. Contact: <a href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>
+    <h3>What we store</h3>
+    <ul>
+        <li><strong>Using prices without an account:</strong> nothing is required. Standard server logs (IP address, requested URL, browser, time) are kept to run the service and prevent abuse.</li>
+        <li><strong>Account (optional):</strong> your email and a password, which is never stored in plain text, only as a one-way hash.</li>
+        <li><strong>API keys:</strong> a hash of each key plus its first characters for identification, creation, revocation and last-use dates, and daily request counts per key. The key itself is never stored, which is why it is shown only once.</li>
+        <li><strong>One cookie</strong> that keeps you signed in. No tracking, advertising or analytics cookies.</li>
+    </ul>
+    <p>API keys are masked in server logs; passwords and form contents are never logged.</p>
+    <h3>The Google Sheets add-on</h3>
+    <ul>
+        <li>The add-on sends our service only the tickers you type into <code>=EGX(...)</code> formulas and, if you saved one, your API key.</li>
+        <li>It does not read, store or transmit any other content of your spreadsheets or Google account.</li>
+        <li>A saved API key lives in your Google user properties; prices are cached for one minute.</li>
+    </ul>
+    <h3>Use and sharing</h3>
+    <p>Data is used to operate the site and your account, to apply and measure usage limits, and to protect the service. We do not sell your data or share it for marketing or advertising. Traffic passes through Cloudflare; prices come from public data providers (such as TradingView and Yahoo Finance), which only receive the ticker requested, nothing about you.</p>
+    <h3>Your rights</h3>
+    <p>You can revoke your keys any time on the account page. To access or delete your account and data, email <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>; we will reply as soon as possible and within 30 days.</p>
+    <h3>Changes</h3>
+    <p>We may update this policy and will change the date above when we do.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "layout.html" %}
+{% block head %}
+    <title>شروط الاستخدام | Terms of use | أسعار الأسهم المصرية</title>
+    <meta name="description" content="شروط استخدام موقع أسعار الأسهم المصرية وواجهة API وإضافة EGX Prices لجداول جوجل. Terms of use.">
+    <link rel="canonical" href="{{ site }}/terms">
+{% endblock %}
+{% block heading %}شروط الاستخدام{% endblock %}
+{% block lede %}<p class="lede">آخر تحديث: {{ updated }} · Terms of use (English below)</p>{% endblock %}
+{% block content %}
+<div class="card legal">
+    <h2>الخدمة</h2>
+    <p>تُقدَّم الخدمة (الموقع وواجهة API وإضافة EGX Prices لجداول جوجل) كما هي وبأقصى جهد ممكن، دون أي ضمان لدقة البيانات أو اكتمالها أو توفر الخدمة أو استمرارها.</p>
+    <h2>البيانات ليست نصيحة استثمارية</h2>
+    <p>الأسعار للمعلومات العامة فقط، وهي متأخرة حوالي 15 دقيقة أثناء ساعات التداول، وخارجها تُعرض آخر أسعار الإغلاق. ليست أسعاراً لحظية، وليست نصيحة أو توصية بالبيع أو الشراء، ولا يجب الاعتماد عليها في قرارات الاستثمار.</p>
+    <h2>مصادر البيانات</h2>
+    <p>تعتمد الخدمة على مصادر بيانات عامة من أطراف ثالثة قد تتأخر أو تتوقف أو تتغير في أي وقت دون إشعار.</p>
+    <h2>الاستخدام المقبول</h2>
+    <ul>
+        <li>استخدم الخدمة بشكل معقول ولا تُحمّلها أكثر من طاقتها أو تحاول تعطيلها أو تجاوز حدود الاستخدام.</li>
+        <li>مفتاح API خاص بك، فلا تنشره. أنت مسؤول عن الطلبات التي تُرسل به.</li>
+        <li>يجوز لنا تقييد أو إيقاف أي مفتاح أو حساب يسيء الاستخدام.</li>
+    </ul>
+    <h2>التغييرات والمقابل المستقبلي</h2>
+    <p>قد تتغير الخدمة أو شروطها، وقد تصبح بعض ميزاتها أو حدود استخدامها بمقابل في المستقبل. سنحدّث تاريخ هذه الصفحة عند أي تغيير.</p>
+    <h2>حدود المسؤولية</h2>
+    <p>لا يتحمل مقدّم الخدمة أي مسؤولية عن أي خسارة أو ضرر ناتج عن استخدام الخدمة أو الاعتماد على بياناتها، في أقصى حد يسمح به القانون.</p>
+    <h2>التواصل والخصوصية</h2>
+    <p>للاستفسار: <a href="mailto:{{ contact_email }}" dir="ltr">{{ contact_email }}</a>. وللتفاصيل عن بياناتك اقرأ <a href="{{ url_for('privacy') }}">سياسة الخصوصية</a>.</p>
+</div>
+
+<div class="card legal" dir="ltr" lang="en">
+    <h2>Terms of use (English)</h2>
+    <p>Last updated: {{ updated }}.</p>
+    <ul>
+        <li><strong>As is.</strong> The site, the API and the EGX Prices add-on are provided as is, with best effort and no warranty of accuracy, completeness, availability or continuity.</li>
+        <li><strong>Not investment advice.</strong> Prices are for general information only, delayed about 15 minutes during trading hours (last close otherwise), not real-time, and are not a recommendation to buy or sell. Do not rely on them for investment decisions.</li>
+        <li><strong>Third-party data.</strong> Prices come from public third-party sources that may be delayed, interrupted or changed at any time without notice.</li>
+        <li><strong>Acceptable use.</strong> Use the service reasonably; do not overload or disrupt it or bypass usage limits. Your API key is personal: keep it private. We may restrict or suspend keys or accounts that abuse the service.</li>
+        <li><strong>Changes and future fees.</strong> The service or these terms may change, and some features or limits may become paid in the future.</li>
+        <li><strong>Liability.</strong> To the maximum extent permitted by law, the operator is not liable for any loss or damage arising from use of the service or reliance on its data.</li>
+        <li><strong>Contact.</strong> <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>. See also the <a href="{{ url_for('privacy') }}">privacy policy</a>.</li>
+    </ul>
+</div>
+{% endblock %}
