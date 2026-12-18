@@ -188,47 +188,47 @@ PAGE_QUOTE = {"name": "Abou Kir", "price": 85.5, "change": 1.0, "change_pct": 1.
 
 def test_stock_page_shows_price_formulas_and_seo_tags(client, monkeypatch):
     monkeypatch.setattr(appmod, "fetch_tradingview_quote", lambda t: dict(PAGE_QUOTE))
-    r = client.get("/stock/ABUK")
+    r = client.get("/stocks/ABUK")
     html = r.get_data(as_text=True)
     assert r.status_code == 200
     assert "85.5" in html and "Abou Kir Fertilizers" in html
     assert '=IMPORTDATA("https://stocks.one23.fyi/EGX/ABUK")' in html
     assert '=WEBSERVICE("https://stocks.one23.fyi/EGX/ABUK")' in html
-    assert '<link rel="canonical" href="https://stocks.one23.fyi/stock/ABUK">' in html
+    assert '<link rel="canonical" href="https://stocks.one23.fyi/stocks/ABUK">' in html
     assert "BreadcrumbList" in html and 'name="robots" content="noindex"' not in html
 
 
 def test_stock_page_lowercase_redirects_to_uppercase(client):
-    r = client.get("/stock/abuk")
-    assert r.status_code == 301 and r.headers["Location"].endswith("/stock/ABUK")
+    r = client.get("/stocks/abuk")
+    assert r.status_code == 301 and r.headers["Location"].endswith("/stocks/ABUK")
 
 
 def test_unknown_or_invalid_ticker_is_404_without_upstream_quote_calls(client):
-    assert client.get("/stock/NOPE").status_code == 404
-    assert client.get("/stock/bad-ticker!").status_code == 404
+    assert client.get("/stocks/NOPE").status_code == 404
+    assert client.get("/stocks/bad-ticker!").status_code == 404
     assert client.calls == []
 
 
 def test_stock_page_without_a_quote_still_renders(client):
     client.get("/EGX/NOPE")  # warm nothing; fixture's TradingView returns None, Yahoo only knows ABUK.CA
-    r = client.get("/stock/ORWE")
+    r = client.get("/stocks/ORWE")
     assert r.status_code == 200 and "لا يوجد سعر متاح" in r.get_data(as_text=True)
 
 
 def test_stock_pages_are_503_when_the_list_is_unavailable(client, monkeypatch):
     monkeypatch.setattr(appmod, "fetch_tradingview_listing", lambda: None)
-    assert client.get("/stock/ABUK").status_code == 503
+    assert client.get("/stocks/ABUK").status_code == 503
     assert client.get("/stocks").status_code == 503
 
 
 def test_stock_index_lists_all_tickers(client):
     html = client.get("/stocks").get_data(as_text=True)
-    assert 'href="/stock/ABUK"' in html and 'href="/stock/ORWE"' in html
+    assert 'href="/stocks/ABUK"' in html and 'href="/stocks/ORWE"' in html
 
 
 def test_sitemap_lists_stock_pages(client):
     xml = client.get("/sitemap.xml").get_data(as_text=True)
-    for path in ("/", "/stocks", "/stock/ABUK", "/stock/ORWE"):
+    for path in ("/", "/stocks", "/stocks/ABUK", "/stocks/ORWE"):
         assert f"<loc>https://stocks.one23.fyi{path}</loc>" in xml
 
 
@@ -259,5 +259,18 @@ def test_home_links_to_stock_index(client):
 def test_stock_page_shows_signed_colored_change(client, monkeypatch, pct, change, css, text):
     quote = dict(PAGE_QUOTE, change=change, change_pct=pct)
     monkeypatch.setattr(appmod, "fetch_tradingview_quote", lambda t: dict(quote))
-    html = client.get("/stock/ABUK").get_data(as_text=True)
+    html = client.get("/stocks/ABUK").get_data(as_text=True)
     assert f'class="price {css}"' in html and text in html
+
+
+def test_old_stock_url_redirects_to_new_one(client):
+    r = client.get("/stock/abuk")
+    assert r.status_code == 301 and r.headers["Location"].endswith("/stocks/ABUK")
+    assert client.get("/stock/bad-ticker!").status_code == 404
+
+
+@pytest.mark.parametrize("path", ["/EGX", "/EGX/"])
+def test_egx_root_redirects_to_the_index(client, path):
+    r = client.get(path)
+    assert r.status_code == 301 and r.headers["Location"].endswith("/stocks")
+    assert client.calls == []

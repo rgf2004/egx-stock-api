@@ -207,7 +207,7 @@ def stock_index():
     return render_template('stocks.html', stocks=stocks), (200 if stocks else 503)
 
 
-@app.route('/stock/<ticker>')
+@app.route('/stocks/<ticker>')
 def stock_page(ticker):
     if not TICKER_RE.fullmatch(ticker):
         abort(404)
@@ -229,10 +229,25 @@ def stock_page(ticker):
     return render_template('stock.html', ticker=upper, name=names[upper], quote=quote, site=SITE)
 
 
+@app.route('/stock/<ticker>')
+def legacy_stock_page(ticker):
+    """Old URL of the stock page; kept as a permanent redirect."""
+    if not TICKER_RE.fullmatch(ticker):
+        abort(404)
+    return redirect(url_for('stock_page', ticker=ticker.upper()), code=301)
+
+
+@app.route('/EGX')
+@app.route('/EGX/')
+def egx_root():
+    """The data API lives under /EGX/<ticker>; people who trim the URL get the index."""
+    return redirect(url_for('stock_index'), code=301)
+
+
 @app.route('/sitemap.xml')
 def sitemap():
     today = date.today().isoformat()
-    paths = ['/', '/stocks'] + [f"/stock/{s['ticker']}" for s in get_stock_list()]
+    paths = ['/', '/stocks'] + [f"/stocks/{s['ticker']}" for s in get_stock_list()]
     urls = ''.join(f'  <url><loc>{SITE}{p}</loc><lastmod>{today}</lastmod></url>\n' for p in paths)
     xml = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
